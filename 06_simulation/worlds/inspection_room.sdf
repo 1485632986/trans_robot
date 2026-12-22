@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <world name="inspection_room">
+    <physics name="default" type="ignored">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <light name="sun" type="directional">
+      <pose>0 0 8 0 0 0</pose>
+      <direction>-0.5 0.1 -0.9</direction>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+    </light>
+    <model name="ground">
+      <static>true</static>
+      <link name="ground_link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>10 10</size></plane></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>10 10</size></plane></geometry>
+        </visual>
+      </link>
+    </model>
+    <!-- Static stand-in only: no wheels, sensors or drive plugin. -->
+    <model name="robot_stand_in">
+      <static>true</static>
+      <pose>0 0 0.1 0 0 0</pose>
+      <link name="body">
+        <collision name="collision"><geometry><box><size>0.45 0.35 0.2</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.45 0.35 0.2</size></box></geometry></visual>
+      </link>
+    </model>
+  </world>
+</sdf>

@@ -1,0 +1,11 @@
+item_id,subsystem,part_name,manufacturer,model,specification,quantity,unit,supplier,unit_price_cny,status,notes
+HW-001,mechanical,底盘型材,TBD,3030欧标铝型材,差速底盘;长度及连接件TBD,TBD,套,TBD,TBD,待确认,依据机械图纸补齐
+HW-002,compute,上位机,TBD,RK3588,ROS 2与边缘视觉;具体板卡和内存TBD,1,台,TBD,TBD,基线,供电和散热待确认
+HW-003,control,下位机,正点原子,ATK-MWS3S,ESP32-S3;16MB Flash;8MB PSRAM,1,块,TBD,TBD,基线,核对实物版本与原理图
+HW-004,actuator,闭环步进电机,TBD,57系列,1.8度;4.0A;脉冲与方向控制,2,台,TBD,TBD,基线,驱动器独立选型;额定相电流不是电池输入电流
+HW-005,actuator,闭环步进驱动器,TBD,TBD,匹配电机;脉冲电平和供电TBD,2,台,TBD,TBD,待选型,确认报警与使能极性
+HW-006,sensor,2D激光雷达,TBD,TBD,USB-TTL CH340,1,台,TBD,TBD,基线,型号与串口参数待实测
+HW-007,sensor,USB摄像头,TBD,TBD,分辨率及帧率TBD,1,台,TBD,TBD,基线,核对USB带宽与供电
+HW-008,power,电源及降压模块,TBD,TBD,输入输出范围和额定功率TBD,TBD,套,TBD,TBD,待选型,不得按资料目录名称推断电气规格
+HW-009,safety,急停与保护器件,TBD,TBD,独立切断驱动能量;保险与保护TBD,1,套,TBD,TBD,待设计,评审后再上电
+HW-010,interface,脉冲隔离板,TBD,6N137相关模块,通道数电平和带宽TBD,TBD,块,TBD,TBD,待确认,依据实测确定是否采用

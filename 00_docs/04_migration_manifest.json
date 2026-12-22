@@ -1,0 +1,495 @@
+{
+  "note": "Original files preserved byte for byte; ignored installers, archives, binaries and caches remain local.",
+  "files": [
+    {
+      "old_path": "docs/2D雷达/6449fc6142f4de027635f10f32f39291.jpg",
+      "new_path": "00_docs/datasheets/2D雷达/6449fc6142f4de027635f10f32f39291.jpg",
+      "bytes": 228837,
+      "sha256": "eb6ed5e36ea8fa27d4d338071d7885caa5aea1faa8306297d9ee35da1ca63e4a",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/2D雷达/6465bd5ea845ed6f391fe01808bf57f6.jpg",
+      "new_path": "00_docs/datasheets/2D雷达/6465bd5ea845ed6f391fe01808bf57f6.jpg",
+      "bytes": 343149,
+      "sha256": "4d965ae8dea0d037ab43b8feb29f265105336475bfbf1cf0bf5070d7071f82a4",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/2D雷达/a9c3b5cb193dd4e98c8e01cba5dd22c1.jpg",
+      "new_path": "00_docs/datasheets/2D雷达/a9c3b5cb193dd4e98c8e01cba5dd22c1.jpg",
+      "bytes": 192851,
+      "sha256": "5a3349c477cc37cca56757ad45cc1667530ba560794241b1480c13c2c5de0b34",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/2D雷达/f1b8f7fd56f171a06c34ac47095f11e8.jpg",
+      "new_path": "00_docs/datasheets/2D雷达/f1b8f7fd56f171a06c34ac47095f11e8.jpg",
+      "bytes": 97563,
+      "sha256": "88e2569a19fd99f560c3fe71eeed0b994fae5aa9bbf3acbba74668fe94d97f6c",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/2D雷达/示例文件/启动上位机.bat",
+      "new_path": "00_docs/datasheets/2D雷达/示例文件/启动上位机.bat",
+      "bytes": 1157,
+      "sha256": "afb68044ee766e167b5eec5ee002b172a8d363642b3a130f750e2a79eef0b5c9",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/2D雷达/示例文件/上位机.html",
+      "new_path": "00_docs/datasheets/2D雷达/示例文件/上位机.html",
+      "bytes": 29751,
+      "sha256": "e1de887fd549271605610583c7cb767929ad9173573325016f70f320f9ba7b4d",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/2D雷达/示例文件/使用手册.md",
+      "new_path": "00_docs/datasheets/2D雷达/示例文件/使用手册.md",
+      "bytes": 11170,
+      "sha256": "2e75ef43f928152c06c0ef3feffb379fcd8ca2680b3354887d0653782ada3b9d",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/2D雷达/示例文件/Python上位机/ld19_viewer.py",
+      "new_path": "00_docs/datasheets/2D雷达/示例文件/Python上位机/ld19_viewer.py",
+      "bytes": 15647,
+      "sha256": "2d00eebb6279bbff7a3c4c727cb2bbf8082b50896ddc36c27878dc792ff0c284",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/2D雷达/示例文件/Python上位机/plot_csv.py",
+      "new_path": "00_docs/datasheets/2D雷达/示例文件/Python上位机/plot_csv.py",
+      "bytes": 3678,
+      "sha256": "45044a7dba60f1850d66d1faa23dd55f696b267d9fa47ee6afd61eef3bbc3060",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/2D雷达/示例文件/Python上位机/probe_all.py",
+      "new_path": "00_docs/datasheets/2D雷达/示例文件/Python上位机/probe_all.py",
+      "bytes": 4448,
+      "sha256": "af9ace37505e2862fee2c55fe88680ba0f1f53a2006153607f49f8d12b341956",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/2D雷达/示例文件/Python上位机/selftest.py",
+      "new_path": "00_docs/datasheets/2D雷达/示例文件/Python上位机/selftest.py",
+      "bytes": 3314,
+      "sha256": "bdd0d211501c3d7d8025a45daa4262e8d4b15fe681174f24ff547bd4da58c146",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/2D雷达/示例文件/固件/刷固件步骤.md",
+      "new_path": "00_docs/datasheets/2D雷达/示例文件/固件/刷固件步骤.md",
+      "bytes": 3828,
+      "sha256": "e0be24895ab04f02c1bae3c85955c64690f09b5eb2664f72c7e478569a3b2e2d",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/2D雷达/示例文件/固件/lidar_bridge/lidar_bridge.ino",
+      "new_path": "00_docs/datasheets/2D雷达/示例文件/固件/lidar_bridge/lidar_bridge.ino",
+      "bytes": 4024,
+      "sha256": "38e060191e530b44b6e0b945b137a1f335d8cfbec0bfccae4a5789f502adfc9e",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/2D雷达/示例文件/固件/lidar_debug/lidar_debug.ino",
+      "new_path": "00_docs/datasheets/2D雷达/示例文件/固件/lidar_debug/lidar_debug.ino",
+      "bytes": 5722,
+      "sha256": "a9df30912dfe147ba6f21582df6f517357f02d2d0562e23f67bdf3c2cc4decf2",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/CH340刷机板模块/2013年USB转TTL(CH340G)(详细).rar",
+      "new_path": "00_docs/datasheets/CH340刷机板模块/2013年USB转TTL(CH340G)(详细).rar",
+      "bytes": 510071,
+      "sha256": "7b061bda733174d4587783d6bfb5133f5e1451e6485e7765e370f9649a67b4de",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/DC-AC降压模块/微信图片_20261220143720_121_172.jpg",
+      "new_path": "00_docs/datasheets/DC-AC降压模块/微信图片_20261220143720_121_172.jpg",
+      "bytes": 67866,
+      "sha256": "1cb558cc10bdfc1c28a71144c381cec9af09d0ad95b6fdf79adbb7a0e447323c",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/DC-AC降压模块/微信图片_20261220143721_122_172.jpg",
+      "new_path": "00_docs/datasheets/DC-AC降压模块/微信图片_20261220143721_122_172.jpg",
+      "bytes": 53001,
+      "sha256": "6303971724d1bb543c5968968255d3c8db99bf8f08a075e9f608206fbf0f96c5",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/封面图.jpg",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/封面图.jpg",
+      "bytes": 301417,
+      "sha256": "121777b9ec78d6ba3ca0b8949d93dda5681b178f783879f01f135a110946511a",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/欣薇商城.url",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/欣薇商城.url",
+      "bytes": 47,
+      "sha256": "49806f113334c600103fda83f50a6fc559f147d407231d2dec962aba95ddd787",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/Arduino IDE软件搭建ESP32开发环境.txt",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/Arduino IDE软件搭建ESP32开发环境.txt",
+      "bytes": 102,
+      "sha256": "b01ff445e21f446fd093c77b164ddfac6568ea8ef7b655241e8183cb468f704e",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/ESP32-S3-inch.pdf",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/ESP32-S3-inch.pdf",
+      "bytes": 116871,
+      "sha256": "8f76f90a5a1a1e201c90101228ca14fcc26d391ab7ad92266fd1393a797a4a18",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/ESP32-S3-Metric.pdf",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/ESP32-S3-Metric.pdf",
+      "bytes": 116018,
+      "sha256": "23098cc8e1195bff1f6040cca85c4e2536a6a7eae21d3bda1c2c2962ec3cbd19",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/ESP32-S3-SCH.pdf",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/ESP32-S3-SCH.pdf",
+      "bytes": 944237,
+      "sha256": "750843db4756ef4cd4b3a3497087a1e8e1fc058e4ec29f85ce64e54a290f648f",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/ESP32-S3-WROOM系列型号对比.png",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/ESP32-S3-WROOM系列型号对比.png",
+      "bytes": 257822,
+      "sha256": "bdd94903969150c13b363e8f7cb112ac10b9b7a465c5c1e8c509575525b1a97c",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/ESP32-S3开发板N16R8焊接.rar",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/ESP32-S3开发板N16R8焊接.rar",
+      "bytes": 48112664,
+      "sha256": "2c4801257d5243b3d709120cb158f3b55952d6c3937d6b0edfc33d9e7e9486d7",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/esp32s3蓝牙wifi代码.rar",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/esp32s3蓝牙wifi代码.rar",
+      "bytes": 2164,
+      "sha256": "e5b2971cfdec7075c91fa145fe2edea145eeda2d20df5f68149019c442863412",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/Thumbs.db",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/Thumbs.db",
+      "bytes": 46080,
+      "sha256": "9286938a1f77aeaa20cf6b45688734537aadb024120635de02a7b88cc7eb2641",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/flash_download_tool_3.9.3.exe",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/flash_download_tool_3.9.3.exe",
+      "bytes": 16336927,
+      "sha256": "4edd8ec1079e77f12ebd1fb162575cf0ec2a6a3577d00ef7b565e0f92539d11a",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/bin/地址.txt",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/bin/地址.txt",
+      "bytes": 101,
+      "sha256": "c0b1f495d138e1e72d27e185efbd84c2143cff886f09c0e66058f75ac7dca40b",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/bin/boot_app0.bin",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/bin/boot_app0.bin",
+      "bytes": 8192,
+      "sha256": "f94c5d786a7a8fab06ac5d10e33bf37711a6697636dc037559ea19cc410a17f0",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/bin/bootloader.bin",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/bin/bootloader.bin",
+      "bytes": 13936,
+      "sha256": "4364aa352a0b70e0d75fcb753ec92857939769c2289b141d9ba0fb1bf615d054",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/bin/WiFiScan.ino.bin",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/bin/WiFiScan.ino.bin",
+      "bytes": 615088,
+      "sha256": "5275e2d8aecb82372854d2804dfa1d862f1d16aeddc4604527e85a5d6fa2c867",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/bin/WiFiScan.ino.partitions.bin",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/bin/WiFiScan.ino.partitions.bin",
+      "bytes": 3072,
+      "sha256": "efba4421982bd177695a2e2091828fe3b6aa42076be3844a84f0fb08085cead4",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/configure/esp32/security.conf",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/configure/esp32/security.conf",
+      "bytes": 349,
+      "sha256": "0f6f4c013d462820319752a5c5e9256f583eb80bc8d0c0a9cf11edab9af69e0c",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/configure/esp32/spi_download.conf",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/configure/esp32/spi_download.conf",
+      "bytes": 1528,
+      "sha256": "ba08ba237e443a9863d43d43f91a94a51f56a6443b8008230972fc7563f33910",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/configure/esp32/utility.conf",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/configure/esp32/utility.conf",
+      "bytes": 150,
+      "sha256": "5defd0db6f517b8232e47f6d67f470017ecedcf3eb6a03fcb2049f24ef772fdb",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/configure/esp32s3/security.conf",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/configure/esp32s3/security.conf",
+      "bytes": 349,
+      "sha256": "0f6f4c013d462820319752a5c5e9256f583eb80bc8d0c0a9cf11edab9af69e0c",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/configure/esp32s3/spi_download.conf",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/configure/esp32s3/spi_download.conf",
+      "bytes": 1827,
+      "sha256": "0d08149d579dd06d186ecc00b17374aa9392ff7e8846ae0c725de5412ae14a24",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/configure/esp32s3/utility.conf",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/configure/esp32s3/utility.conf",
+      "bytes": 150,
+      "sha256": "5defd0db6f517b8232e47f6d67f470017ecedcf3eb6a03fcb2049f24ef772fdb",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/dl_temp/bin_tmp/downloadPanel1/GENERIC_S3-20220618-v1.19.1.bin_rep",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/dl_temp/bin_tmp/downloadPanel1/GENERIC_S3-20220618-v1.19.1.bin_rep",
+      "bytes": 1406576,
+      "sha256": "4393e4032adc7e352b3e3845d3e32ab1acf7774aca0bd5c84f5be041aec9f648",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/dl_temp/_temp_by_dltool/downloadPanel1/esp32-20220618-v1.19.1.bin_rep",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/dl_temp/_temp_by_dltool/downloadPanel1/esp32-20220618-v1.19.1.bin_rep",
+      "bytes": 1560976,
+      "sha256": "303c72dcaad4fdf3316f12631d1fabe029551e4041f0d9d9be914905b695409a",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/dl_temp/_temp_by_dltool/downloadPanel1/feathers3-20220618-v1.19.1_20250819_082149.bin_rep",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/dl_temp/_temp_by_dltool/downloadPanel1/feathers3-20220618-v1.19.1_20250819_082149.bin_rep",
+      "bytes": 1408528,
+      "sha256": "859eb0164425d519589e93dddd0469dd5591b2d0bdd09f63cfd85a6133657289",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/dl_temp/_temp_by_dltool/downloadPanel1/GENERIC_S3-20220618-v1.19.1.bin_rep",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/dl_temp/_temp_by_dltool/downloadPanel1/GENERIC_S3-20220618-v1.19.1.bin_rep",
+      "bytes": 1406576,
+      "sha256": "4393e4032adc7e352b3e3845d3e32ab1acf7774aca0bd5c84f5be041aec9f648",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/dl_temp/_temp_by_dltool/downloadPanel1/GENERIC_S3-20221103-unstable-v1.19.1-613-g2d406f222.bin_rep",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/dl_temp/_temp_by_dltool/downloadPanel1/GENERIC_S3-20221103-unstable-v1.19.1-613-g2d406f222.bin_rep",
+      "bytes": 1421808,
+      "sha256": "7711e16ac872e422bb5ae33d81ae6379ec0fa477e7085f452c9c55b08f44bacf",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/dl_temp/_temp_by_dltool/downloadPanel1/pros3-20220618-v1.19.1.bin_rep",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/dl_temp/_temp_by_dltool/downloadPanel1/pros3-20220618-v1.19.1.bin_rep",
+      "bytes": 1408224,
+      "sha256": "ccdb0ba23740af7cd710343e50f62a2411d0909a694bf441450dd571c2cccea0",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/dl_temp/_temp_by_dltool/downloadPanel1/YD-ESP32-S3-N16R8-MPY-V1.1.bin_rep",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/dl_temp/_temp_by_dltool/downloadPanel1/YD-ESP32-S3-N16R8-MPY-V1.1.bin_rep",
+      "bytes": 1417552,
+      "sha256": "72d9aaef9a8ecfce928c44fac0d1087b82b1ff81af8b814eea59c6a68c97e0ee",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/dl_temp/_temp_by_dltool/downloadPanel1/YD-ESP32-S3-N8R2-MPY-V1.1.bin_rep",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/dl_temp/_temp_by_dltool/downloadPanel1/YD-ESP32-S3-N8R2-MPY-V1.1.bin_rep",
+      "bytes": 1416032,
+      "sha256": "506796b71872306d8aea15f24a72ed9c28ceb77d333ea9c290bc6aca0099d49e",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/dl_temp/_temp_by_dltool/downloadPanel1/YD-ESP32-S3-N8R8-MPY-V1.1.bin_rep",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/dl_temp/_temp_by_dltool/downloadPanel1/YD-ESP32-S3-N8R8-MPY-V1.1.bin_rep",
+      "bytes": 1417552,
+      "sha256": "b8fd6d641dde31c7cd2d724950de8b37a29c4030fc58e8e0db1e9e4d99ac39ed",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/doc/Flash_Download_Tool__cn.pdf",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/doc/Flash_Download_Tool__cn.pdf",
+      "bytes": 831963,
+      "sha256": "0200034a34a76054dfa6c023044ed9f370b4a624b5daf53d0a6393fd22c43184",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/doc/Flash_Download_Tool__en.pdf",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/doc/Flash_Download_Tool__en.pdf",
+      "bytes": 786893,
+      "sha256": "909feb50b28162fcee81fab58d452ef6570a6f1d494c164c8c65f3664ed50cf4",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/logs/7CDFA1F2C988.txt",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/logs/7CDFA1F2C988.txt",
+      "bytes": 15998,
+      "sha256": "7ee21b5f88c17d39fb5a88785b1cf1a0a91191f8d48f79c983863b8f1c90326a",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/logs/7CDFA1F2C9C0.txt",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/logs/7CDFA1F2C9C0.txt",
+      "bytes": 8726,
+      "sha256": "ec5c71e9994830c1ddfce6aa5f5e8fbbe106a975557b2a048d1765e53e57295d",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/logs/7CDFA1F55648.txt",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/logs/7CDFA1F55648.txt",
+      "bytes": 3242,
+      "sha256": "7e6e86e1724cccf6618d59bce8f8dec90b373717b02a362431c93c3c69f1a81a",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/logs/F412FAF76690.txt",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/logs/F412FAF76690.txt",
+      "bytes": 1344,
+      "sha256": "680419d1e428ba9209548255569c6b0130e7bb097b63a25ea42324190483193f",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/logs/F412FAF80E64.txt",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/下载工具/flash_download_tool_3.9.3/logs/F412FAF80E64.txt",
+      "bytes": 672,
+      "sha256": "aa67b67b1cd6450c68c3176b3d23a9689d51f8abd214b40e4b2da302c90db190",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/例程/ap.py",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/例程/ap.py",
+      "bytes": 865,
+      "sha256": "e7107076800120b9288857a90b1952bec0e182c709a45e62a171acd9bba38f4d",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/例程/blink-input.py",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/例程/blink-input.py",
+      "bytes": 345,
+      "sha256": "ae700b2a394e19ab2b87b5de62eb21554164bc2ed0c08dee5da566f93800a9aa",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/例程/boot.py",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/例程/boot.py",
+      "bytes": 139,
+      "sha256": "16f5b4bcb120e9a032242b47967e649a0cc577b41939e81ef7d4b4da181bd17f",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/例程/main.py",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/例程/main.py",
+      "bytes": 905,
+      "sha256": "47cce26bea56fe6363d0a374d2ab2808cc5494ae7b5967adc834b98594cebb51",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/例程/network.py",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/例程/network.py",
+      "bytes": 389,
+      "sha256": "25e8c08db3b2e934baa5b982991c761451d1fadf523cdf5c4308e81bee0df8d5",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/例程/socket.py",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/例程/socket.py",
+      "bytes": 891,
+      "sha256": "842e602f2fdeb6e8a351737dac44bcb3a080ab3daee8ca2d18294b11c1fd6e36",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/例程/test-main.py",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/例程/test-main.py",
+      "bytes": 693,
+      "sha256": "831e30cf0561264b0e0f9395d0c7c1d01ebc438478cff735745937b4cd9b46c1",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/固件/GENERIC_S3-20220618-v1.19.1.bin",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/固件/GENERIC_S3-20220618-v1.19.1.bin",
+      "bytes": 1406576,
+      "sha256": "4393e4032adc7e352b3e3845d3e32ab1acf7774aca0bd5c84f5be041aec9f648",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/ESP32-S3/ESP32-S3开发板N16R8焊接/软件/thonny-4.0.1.exe",
+      "new_path": "00_docs/datasheets/ESP32-S3/ESP32-S3开发板N16R8焊接/软件/thonny-4.0.1.exe",
+      "bytes": 21469936,
+      "sha256": "52ef74e7425f87069ab4f0ab1fad443efd2edb8b27fddebff6c71f0f3ee91e12",
+      "git_policy": "local_only"
+    },
+    {
+      "old_path": "docs/高度光耦合隔离板PLC脉冲PWM6N137/微信图片_20261220143615_115_172.jpg",
+      "new_path": "00_docs/datasheets/高度光耦合隔离板PLC脉冲PWM6N137/微信图片_20261220143615_115_172.jpg",
+      "bytes": 121054,
+      "sha256": "f217e660060e83138d191fb5c19fc1bb90bf71b47b4c6b7c2d320642980844e1",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/高度光耦合隔离板PLC脉冲PWM6N137/微信图片_20261220143615_116_172.png",
+      "new_path": "00_docs/datasheets/高度光耦合隔离板PLC脉冲PWM6N137/微信图片_20261220143615_116_172.png",
+      "bytes": 98368,
+      "sha256": "3742ea993de84af81288cb21e40733965831347bfb9ec2197d916d97f029a1f1",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/高度光耦合隔离板PLC脉冲PWM6N137/微信图片_20261220143615_117_172.jpg",
+      "new_path": "00_docs/datasheets/高度光耦合隔离板PLC脉冲PWM6N137/微信图片_20261220143615_117_172.jpg",
+      "bytes": 102402,
+      "sha256": "19996ddc6e950d856d7e6c339237b7121ff610afcc3b98aa82751a7e665e5d99",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/高度光耦合隔离板PLC脉冲PWM6N137/微信图片_20261220143615_118_172.jpg",
+      "new_path": "00_docs/datasheets/高度光耦合隔离板PLC脉冲PWM6N137/微信图片_20261220143615_118_172.jpg",
+      "bytes": 103908,
+      "sha256": "963a051ac883c69f84aedf5a48af68be6fc975e126a22881521923460cb88d05",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/高度光耦合隔离板PLC脉冲PWM6N137/微信图片_20261220143615_119_172.jpg",
+      "new_path": "00_docs/datasheets/高度光耦合隔离板PLC脉冲PWM6N137/微信图片_20261220143615_119_172.jpg",
+      "bytes": 49306,
+      "sha256": "9cf30cd1577439fdb3174755e1791826f016e19148b5e09b8673d4966e940ef4",
+      "git_policy": "include"
+    },
+    {
+      "old_path": "docs/高度光耦合隔离板PLC脉冲PWM6N137/微信图片_20261220143615_120_172.jpg",
+      "new_path": "00_docs/datasheets/高度光耦合隔离板PLC脉冲PWM6N137/微信图片_20261220143615_120_172.jpg",
+      "bytes": 137096,
+      "sha256": "8a9ba3b297366ae3897cda8738bddee56ff6a22f40a6c15e7af36bd4dd10d708",
+      "git_policy": "include"
+    }
+  ]
+}

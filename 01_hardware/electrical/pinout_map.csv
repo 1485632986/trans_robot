@@ -1,0 +1,10 @@
+signal_id,signal_name,source_device,source_pin,destination_device,destination_pin,direction,logic_level_v,active_level,isolation,connector,cable_color,status,notes
+SIG-001,MCU_TX,ESP32-S3,TBD,RK3588串口适配器,RX,MCU_to_host,TBD,N/A,TBD,TBD,TBD,待确认,先核对电平再接线
+SIG-002,MCU_RX,RK3588串口适配器,TX,ESP32-S3,TBD,host_to_MCU,TBD,N/A,TBD,TBD,TBD,待确认,串口适配器与雷达CH340须区分
+SIG-003,LEFT_PULSE,ESP32-S3,TBD,左步进驱动器,PUL,output,TBD,TBD,TBD,TBD,TBD,待确认,脉宽和最高频率按驱动器规格
+SIG-004,LEFT_DIR,ESP32-S3,TBD,左步进驱动器,DIR,output,TBD,TBD,TBD,TBD,TBD,待确认,方向建立时间待确认
+SIG-005,RIGHT_PULSE,ESP32-S3,TBD,右步进驱动器,PUL,output,TBD,TBD,TBD,TBD,TBD,待确认,不得套用未核验的GPIO
+SIG-006,RIGHT_DIR,ESP32-S3,TBD,右步进驱动器,DIR,output,TBD,TBD,TBD,TBD,TBD,待确认,方向极性待台架验证
+SIG-007,DRIVER_ENABLE,ESP32-S3,TBD,两路步进驱动器,ENA,output,TBD,TBD,TBD,TBD,TBD,待设计,复位和掉电状态必须保持禁能
+SIG-008,DRIVER_ALARM,步进驱动器,ALM,ESP32-S3,TBD,input,TBD,TBD,TBD,TBD,TBD,待设计,按左右独立采集评审
+SIG-009,ESTOP_FEEDBACK,急停回路,TBD,ESP32-S3,TBD,input,TBD,TBD,TBD,TBD,TBD,待设计,反馈不能代替独立硬件切断

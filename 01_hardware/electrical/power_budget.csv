@@ -1,0 +1,8 @@
+rail_id,load,quantity,input_voltage_v,typical_current_a,peak_current_a,typical_power_w,peak_power_w,converter_efficiency,design_margin_pct,fuse_rating_a,status,measurement_reference
+PWR-001,RK3588上位机,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,待测,TBD
+PWR-002,ESP32-S3控制板,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,待测,TBD
+PWR-003,左步进驱动器与电机,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,待测;4.0A为电机额定相电流,TBD
+PWR-004,右步进驱动器与电机,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,待测;4.0A为电机额定相电流,TBD
+PWR-005,2D激光雷达,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,待测,TBD
+PWR-006,USB摄像头,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,待测,TBD
+PWR-007,隔离板及辅助负载,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,待测,TBD

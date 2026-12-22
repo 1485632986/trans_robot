@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:diy-inspection-robot:mqtt:0.1",
+  "title": "Inspection robot MQTT envelope v0.1 (draft)",
+  "description": "Design contract only; gateway not implemented. Topic: robots/{robot_id}/{kind}, QoS 1; commands and acknowledgements must not be retained.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "robot_id", "message_id", "timestamp", "kind", "payload"],
+  "properties": {
+    "schema_version": {"const": "0.1"},
+    "robot_id": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"},
+    "message_id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "timestamp": {"type": "string", "format": "date-time"},
+    "kind": {"enum": ["telemetry", "alarm", "command", "ack"]},
+    "payload": {"type": "object"}
+  },
+  "oneOf": [
+    {"properties": {"kind": {"const": "telemetry"}, "payload": {"$ref": "#/$defs/telemetry"}}},
+    {"properties": {"kind": {"const": "alarm"}, "payload": {"$ref": "#/$defs/alarm"}}},
+    {"properties": {"kind": {"const": "command"}, "payload": {"$ref": "#/$defs/command"}}},
+    {"properties": {"kind": {"const": "ack"}, "payload": {"$ref": "#/$defs/ack"}}}
+  ],
+  "$defs": {
+    "telemetry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state"],
+      "properties": {
+        "state": {"enum": ["idle", "running", "paused", "fault", "estop"]},
+        "task_id": {"type": "string", "minLength": 1},
+        "battery_v": {"type": "number", "minimum": 0},
+        "battery_pct": {"type": "number", "minimum": 0, "maximum": 100},
+        "fault_code": {"type": "string"}
+      }
+    },
+    "alarm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alarm_id", "severity", "code", "description"],
+      "properties": {
+        "alarm_id": {"type": "string", "minLength": 1},
+        "severity": {"enum": ["info", "warning", "critical"]},
+        "code": {"type": "string", "minLength": 1},
+        "description": {"type": "string", "minLength": 1, "maxLength": 2048},
+        "task_id": {"type": "string", "minLength": 1},
+        "point_id": {"type": "string", "minLength": 1},
+        "image_uri": {"type": "string", "format": "uri"}
+      }
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action", "task_id", "expires_at"],
+      "properties": {
+        "action": {"enum": ["start_task", "cancel_task"]},
+        "task_id": {"type": "string", "minLength": 1},
+        "expires_at": {"type": "string", "format": "date-time"}
+      }
+    },
+    "ack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command_id", "result"],
+      "properties": {
+        "command_id": {"type": "string", "minLength": 1},
+        "result": {"enum": ["accepted", "rejected", "completed", "failed"]},
+        "reason": {"type": "string", "maxLength": 2048}
+      }
+    }
+  }
+}

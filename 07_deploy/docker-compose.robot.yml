@@ -1,0 +1,21 @@
+name: inspection-robot
+services:
+  robot:
+    image: diy-inspection-robot/robot:dev
+    platform: linux/arm64
+    build:
+      context: ..
+      dockerfile: 07_deploy/Dockerfile.robot
+    init: true
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      ROS_DOMAIN_ID: "${ROS_DOMAIN_ID:-0}"
+      ROS_AUTOMATIC_DISCOVERY_RANGE: LOCALHOST
+    # Add verified device paths in a local override when a driver is implemented.
+    # No device mapping or motor control is enabled in this scaffold.
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"

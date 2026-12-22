@@ -1,0 +1,22 @@
+[Unit]
+Description=DIY inspection robot Compose stack
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=robot
+Group=robot
+WorkingDirectory=/opt/diy-inspection-robot
+ExecStart=/usr/bin/docker compose -f /opt/diy-inspection-robot/07_deploy/docker-compose.robot.yml up --remove-orphans
+ExecStop=/usr/bin/docker compose -f /opt/diy-inspection-robot/07_deploy/docker-compose.robot.yml down
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=0
+TimeoutStopSec=60
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

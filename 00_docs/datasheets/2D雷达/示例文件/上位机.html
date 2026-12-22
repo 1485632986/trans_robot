@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>激光雷达上位机 · LD/STL 系列 360° ToF</title>
+<style>
+  :root{
+    --bg:#080c14; --panel:#0f1622; --line:#1e2b3d; --fg:#d7e3f2;
+    --dim:#7d8fa6; --acc:#37c2ff; --ok:#33d68a; --warn:#ffb020; --err:#ff5b6e;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    background:var(--bg); color:var(--fg); overflow:hidden;
+    font:14px/1.5 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+    display:flex; flex-direction:column;
+  }
+  header{
+    flex:0 0 auto; display:flex; align-items:center; gap:14px;
+    padding:10px 16px; background:linear-gradient(180deg,#101a28,#0b131e);
+    border-bottom:1px solid var(--line);
+  }
+  header h1{font-size:15px;margin:0;font-weight:600;letter-spacing:.5px;white-space:nowrap}
+  header h1 small{color:var(--dim);font-weight:400;font-size:11px;margin-left:8px}
+  .spacer{flex:1}
+  #dot{width:9px;height:9px;border-radius:50%;background:#41506b;transition:.25s;flex:0 0 auto}
+  #dot.on{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+  #dot.live{background:var(--acc);box-shadow:0 0 10px var(--acc);animation:pulse 1.4s infinite}
+  @keyframes pulse{50%{opacity:.45}}
+
+  main{flex:1;display:flex;min-height:0}
+  aside{
+    flex:0 0 288px; background:var(--panel); border-right:1px solid var(--line);
+    padding:14px; overflow-y:auto; display:flex; flex-direction:column; gap:14px;
+  }
+  .grp{border:1px solid var(--line); border-radius:8px; padding:11px; background:#0b1220}
+  .grp>h2{font-size:11px;margin:0 0 9px;color:var(--dim);font-weight:600;
+          letter-spacing:1px;text-transform:uppercase}
+  label.row{display:flex;align-items:center;justify-content:space-between;
+            gap:8px;margin:7px 0;font-size:12.5px;color:#a9bcd4}
+  label.row>span.v{font-family:ui-monospace,Consolas,monospace;color:var(--acc);
+                   min-width:52px;text-align:right;font-size:12px}
+  input[type=range]{width:100%;accent-color:var(--acc);height:18px}
+  select,input[type=number]{
+    background:#0a1018;color:var(--fg);border:1px solid var(--line);
+    border-radius:5px;padding:5px 7px;font:inherit;font-size:12.5px;width:100%;
+  }
+  input[type=checkbox]{accent-color:var(--acc);width:15px;height:15px}
+  button{
+    background:#16273c;color:var(--fg);border:1px solid #24405e;border-radius:6px;
+    padding:8px 10px;font:inherit;font-size:12.5px;cursor:pointer;
+    transition:.15s;width:100%;
+  }
+  button:hover:not(:disabled){background:#1d3450;border-color:#35638f}
+  button:active:not(:disabled){transform:translateY(1px)}
+  button:disabled{opacity:.38;cursor:not-allowed}
+  button.primary{background:#0e5c8a;border-color:#1a86c4;font-weight:600}
+  button.primary:hover:not(:disabled){background:#1173ab}
+  button.danger{background:#3d1520;border-color:#6d2434;color:#ffb3bd}
+  .btn2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+
+  #stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;
+         font-family:ui-monospace,Consolas,monospace;font-size:12px}
+  #stats div{display:flex;justify-content:space-between;gap:6px;
+             border-bottom:1px dashed #182636;padding-bottom:3px}
+  #stats b{color:var(--acc);font-weight:500}
+  #stats .full{grid-column:1 / -1}
+
+  section#stage{flex:1;position:relative;min-width:0;background:#060a10}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #hud{
+    position:absolute;left:12px;bottom:10px;font-family:ui-monospace,Consolas,monospace;
+    font-size:11px;color:#607a94;pointer-events:none;
+    line-height:1.65;
+  }
+  #tip{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    text-align:center;padding:30px;pointer-events:none;
+  }
+  #tip .box{max-width:520px;background:rgba(15,22,34,.94);border:1px solid var(--line);
+            border-radius:10px;padding:20px 24px;color:#9fb3c9;font-size:13px;line-height:1.8}
+  #tip .box b{color:var(--fg)}
+  #tip .box code{background:#0a1018;padding:1px 5px;border-radius:3px;color:var(--acc)}
+  #tip.hide{display:none}
+  .bad{color:var(--err)}
+  .okc{color:var(--ok)}
+  .wn{color:var(--warn)}
+  ::-webkit-scrollbar{width:9px}
+  ::-webkit-scrollbar-thumb{background:#1e2b3d;border-radius:5px}
+</style>
+</head>
+<body>
+
+<header>
+  <div id="dot"></div>
+  <h1>激光雷达上位机 <small>LD / STL 系列 · 360° ToF · 47 字节帧</small></h1>
+  <div class="spacer"></div>
+  <div id="hdrStatus" style="font-size:12px;color:var(--dim);font-family:ui-monospace,monospace">未连接</div>
+</header>
+
+<main>
+<aside>
+  <div class="grp">
+    <h2>串口</h2>
+    <label class="row">当前端口 <span class="v" id="vPort">未选择</span></label>
+    <select id="portSel" style="margin-bottom:8px">
+      <option value="">— 还没授权任何端口 —</option>
+    </select>
+    <div class="btn2">
+      <button id="btnAddPort">添加 / 选择端口</button>
+      <button id="btnRefresh">刷新列表</button>
+    </div>
+    <div style="height:9px"></div>
+    <label class="row">波特率
+      <select id="baud" style="width:134px">
+        <option value="921600" selected>921600 (透传板)</option>
+        <option value="230400">230400 (直连雷达)</option>
+        <option value="460800">460800</option>
+        <option value="1500000">1500000</option>
+        <option value="115200">115200</option>
+      </select>
+    </label>
+    <button id="btnConn" class="primary">连接</button>
+    <div style="height:7px"></div>
+    <button id="btnStart" disabled>发送启动命令 54 A0 04 00 00 00 00 5E</button>
+    <div style="height:7px"></div>
+    <button id="btnSim">进入模拟模式（无硬件演示）</button>
+  </div>
+
+  <div class="grp">
+    <h2>显示</h2>
+    <label class="row">最大距离 <span class="v" id="vRange">6000 mm</span></label>
+    <input type="range" id="range" min="500" max="16000" step="250" value="6000">
+    <label class="row">最小置信度 <span class="v" id="vConf">20</span></label>
+    <input type="range" id="conf" min="0" max="255" step="1" value="20">
+    <label class="row">点大小 <span class="v" id="vSize">2 px</span></label>
+    <input type="range" id="psize" min="1" max="6" step="1" value="2">
+    <label class="row">拖尾衰减 <input type="checkbox" id="trail" checked></label>
+    <label class="row">顺时针显示 <input type="checkbox" id="cw" checked></label>
+  </div>
+
+  <div class="grp">
+    <h2>数据</h2>
+    <div id="stats">
+      <div><span>帧率</span><b id="sFps">—</b></div>
+      <div><span>转速</span><b id="sRpm">—</b></div>
+      <div><span>点/秒</span><b id="sPps">—</b></div>
+      <div><span>总帧数</span><b id="sFrames">0</b></div>
+      <div><span>近点</span><b id="sNear">—</b></div>
+      <div><span>远点</span><b id="sFar">—</b></div>
+      <div class="full"><span>码率</span><b id="sRate">—</b></div>
+      <div class="full"><span>CRC 错误</span><b id="sCrc">0</b></div>
+    </div>
+  </div>
+
+  <div class="grp">
+    <h2>导出</h2>
+    <div class="btn2">
+      <button id="btnCsv">导出 CSV</button>
+      <button id="btnPng">截图 PNG</button>
+    </div>
+  </div>
+</aside>
+
+<section id="stage">
+  <canvas id="grid"></canvas>
+  <canvas id="pts"></canvas>
+  <div id="hud"></div>
+  <div id="tip"><div class="box" id="tipBox">
+    <b>还没有连接</b><br>
+    点左边「连接串口」，在弹出的列表里选雷达所在的串口。<br>
+    接 ESP32 透传板时波特率选 <code>921600</code>；USB-TTL 直连雷达时选 <code>230400</code>。<br><br>
+    想先看界面效果，可以点「进入模拟模式」。
+  </div></div>
+</section>
+</main>
+
+<script>
+'use strict';
+
+/* ======================= 协议常量 ======================= */
+const FRAME_LEN = 47;
+const PTS_PER_FRAME = 12;
+const START_CMD = new Uint8Array([0x54,0xA0,0x04,0x00,0x00,0x00,0x00,0x5E]);
+const BINS = 720;                       // 0.5° 一格
+
+// CRC8, poly 0x4D, init 0x00, 无反射无末异或（LD/STL 系列特征多项式）
+const CRC_TABLE = new Uint8Array([
+  0x00,0x4d,0x9a,0xd7,0x79,0x34,0xe3,0xae,0xf2,0xbf,0x68,0x25,0x8b,0xc6,0x11,0x5c,
+  0xa9,0xe4,0x33,0x7e,0xd0,0x9d,0x4a,0x07,0x5b,0x16,0xc1,0x8c,0x22,0x6f,0xb8,0xf5,
+  0x1f,0x52,0x85,0xc8,0x66,0x2b,0xfc,0xb1,0xed,0xa0,0x77,0x3a,0x94,0xd9,0x0e,0x43,
+  0xb6,0xfb,0x2c,0x61,0xcf,0x82,0x55,0x18,0x44,0x09,0xde,0x93,0x3d,0x70,0xa7,0xea,
+  0x3e,0x73,0xa4,0xe9,0x47,0x0a,0xdd,0x90,0xcc,0x81,0x56,0x1b,0xb5,0xf8,0x2f,0x62,
+  0x97,0xda,0x0d,0x40,0xee,0xa3,0x74,0x39,0x65,0x28,0xff,0xb2,0x1c,0x51,0x86,0xcb,
+  0x21,0x6c,0xbb,0xf6,0x58,0x15,0xc2,0x8f,0xd3,0x9e,0x49,0x04,0xaa,0xe7,0x30,0x7d,
+  0x88,0xc5,0x12,0x5f,0xf1,0xbc,0x6b,0x26,0x7a,0x37,0xe0,0xad,0x03,0x4e,0x99,0xd4,
+  0x7c,0x31,0xe6,0xab,0x05,0x48,0x9f,0xd2,0x8e,0xc3,0x14,0x59,0xf7,0xba,0x6d,0x20,
+  0xd5,0x98,0x4f,0x02,0xac,0xe1,0x36,0x7b,0x27,0x6a,0xbd,0xf0,0x5e,0x13,0xc4,0x89,
+  0x63,0x2e,0xf9,0xb4,0x1a,0x57,0x80,0xcd,0x91,0xdc,0x0b,0x46,0xe8,0xa5,0x72,0x3f,
+  0xca,0x87,0x50,0x1d,0xb3,0xfe,0x29,0x64,0x38,0x75,0xa2,0xef,0x41,0x0c,0xdb,0x96,
+  0x42,0x0f,0xd8,0x95,0x3b,0x76,0xa1,0xec,0xb0,0xfd,0x2a,0x67,0xc9,0x84,0x53,0x1e,
+  0xeb,0xa6,0x71,0x3c,0x92,0xdf,0x08,0x45,0x19,0x54,0x83,0xce,0x60,0x2d,0xfa,0xb7,
+  0x5d,0x10,0xc7,0x8a,0x24,0x69,0xbe,0xf3,0xaf,0xe2,0x35,0x78,0xd6,0x9b,0x4c,0x01,
+  0xf4,0xb9,0x6e,0x23,0x8d,0xc0,0x17,0x5a,0x06,0x4b,0x9c,0xd1,0x7f,0x32,0xe5,0xa8
+]);
+
+function crc8(buf, off, n){
+  let c = 0;
+  for (let i = 0; i < n; i++) c = CRC_TABLE[(c ^ buf[off + i]) & 0xFF];
+  return c;
+}
+
+/* ======================= 流式解析器 ======================= */
+class Ld19Parser{
+  constructor(){
+    this.buf = new Uint8Array(8192);
+    this.len = 0;
+    this.frames = 0;
+    this.crcErr = 0;
+    this.bytes = 0;
+    this.speed = 0;
+    this.onFrame = null;   // (speedDps, ages[], dists[], confs[]) => void
+    this._a = new Float32Array(PTS_PER_FRAME);
+    this._d = new Uint16Array(PTS_PER_FRAME);
+    this._c = new Uint8Array(PTS_PER_FRAME);
+  }
+  feed(chunk){
+    this.bytes += chunk.length;
+    if (this.len + chunk.length > this.buf.length){
+      let cap = this.buf.length;
+      while (cap < this.len + chunk.length) cap *= 2;
+      const nb = new Uint8Array(cap);
+      nb.set(this.buf.subarray(0, this.len));
+      this.buf = nb;
+    }
+    this.buf.set(chunk, this.len);
+    this.len += chunk.length;
+    this.parse();
+  }
+  parse(){
+    const b = this.buf;
+    let i = 0;
+    while (this.len - i >= FRAME_LEN){
+      if (b[i] !== 0x54 || b[i + 1] !== 0x2C){ i++; continue; }
+      if (crc8(b, i, FRAME_LEN - 1) !== b[i + FRAME_LEN - 1]){ this.crcErr++; i++; continue; }
+
+      const speed = b[i + 2] | (b[i + 3] << 8);
+      const start = (b[i + 4] | (b[i + 5] << 8)) / 100;
+      const end   = (b[i + 42] | (b[i + 43] << 8)) / 100;
+      let span = end - start;
+      if (span < 0) span += 360;
+      const step = span / (PTS_PER_FRAME - 1);
+
+      for (let k = 0; k < PTS_PER_FRAME; k++){
+        const o = i + 6 + k * 3;
+        let a = start + step * k;
+        a = a % 360; if (a < 0) a += 360;
+        this._a[k] = a;
+        this._d[k] = b[o] | (b[o + 1] << 8);
+        this._c[k] = b[o + 2];
+      }
+      this.frames++;
+      this.speed = speed;
+      if (this.onFrame) this.onFrame(speed, this._a, this._d, this._c);
+      i += FRAME_LEN;
+    }
+    if (i > 0){
+      this.buf.copyWithin(0, i, this.len);
+      this.len -= i;
+    }
+    if (this.len > FRAME_LEN * 40) this.len = 0;   // 长时间对不上帧头，丢弃
+  }
+  reset(){
+    this.len = 0; this.frames = 0; this.crcErr = 0; this.bytes = 0;
+  }
+}
+
+/* ======================= 状态 ======================= */
+const S = {
+  connected:false, simulating:false, port:null, reader:null,
+  dist:   new Float32Array(BINS),
+  conf:   new Uint8Array(BINS),
+  stamp:  new Float64Array(BINS),
+  maxRange: 6000,
+  minConf: 20,
+  pointSize: 2,
+  trail: true,
+  cw: true,
+  records: [],          // {t,a,d,c}
+  recordLimit: 400000,
+  lastFrameAt: 0,
+  lastRpm: 0,
+};
+
+const $ = id => document.getElementById(id);
+const parser = new Ld19Parser();
+
+/* ======================= 画布 ======================= */
+const cGrid = $('grid'), ctxG = cGrid.getContext('2d');
+const cPts  = $('pts'),  ctxP  = cPts.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+let layout = {cx:0, cy:0, R:0};
+
+function resize(){
+  const st = $('stage').getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(200, st.width);
+  H = Math.max(200, st.height);
+  for (const c of [cGrid, cPts]){
+    c.width  = Math.round(W * DPR);
+    c.height = Math.round(H * DPR);
+    c.getContext('2d').setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  layout.cx = W / 2;
+  layout.cy = H / 2;
+  layout.R  = Math.min(W, H) / 2 - 26;
+  drawGrid();
+  ctxP.clearRect(0, 0, W, H);
+}
+window.addEventListener('resize', resize);
+
+function drawGrid(){
+  const {cx, cy, R} = layout;
+  ctxG.clearRect(0, 0, W, H);
+
+  // 距离环
+  for (let k = 1; k <= 4; k++){
+    const r = R * k / 4;
+    ctxG.beginPath();
+    ctxG.arc(cx, cy, r, 0, Math.PI * 2);
+    ctxG.strokeStyle = k === 4 ? 'rgba(120,160,220,.34)' : 'rgba(120,160,220,.15)';
+    ctxG.lineWidth = 1;
+    ctxG.stroke();
+    ctxG.fillStyle = 'rgba(150,182,224,.5)';
+    ctxG.font = '10.5px ui-monospace,Consolas,monospace';
+    const label = Math.round(S.maxRange * k / 4) + 'mm';
+    ctxG.fillText(label, cx + 5, cy - r - 3);
+  }
+
+  // 角度刻度
+  ctxG.font = '11px ui-monospace,Consolas,monospace';
+  for (let a = 0; a < 360; a += 30){
+    const rad = (a - 90) * Math.PI / 180;
+    const x1 = cx + Math.cos(rad) * (R + 4);
+    const y1 = cy + Math.sin(rad) * (R + 4);
+    const x2 = cx + Math.cos(rad) * (R + 11);
+    const y2 = cy + Math.sin(rad) * (R + 11);
+    ctxG.beginPath();
+    ctxG.moveTo(x1, y1); ctxG.lineTo(x2, y2);
+    ctxG.strokeStyle = 'rgba(120,160,220,.45)';
+    ctxG.stroke();
+
+    const lx = cx + Math.cos(rad) * (R + 22);
+    const ly = cy + Math.sin(rad) * (R + 22);
+    ctxG.fillStyle = 'rgba(150,182,224,.62)';
+    ctxG.textAlign = 'center';
+    ctxG.textBaseline = 'middle';
+    ctxG.fillText(a + '°', lx, ly);
+  }
+  ctxG.textAlign = 'start';
+  ctxG.textBaseline = 'alphabetic';
+
+  // 中心十字
+  ctxG.beginPath();
+  ctxG.moveTo(cx - 6, cy); ctxG.lineTo(cx + 6, cy);
+  ctxG.moveTo(cx, cy - 6); ctxG.lineTo(cx, cy + 6);
+  ctxG.strokeStyle = 'rgba(120,160,220,.5)';
+  ctxG.stroke();
+}
+
+// 预生成 64 档颜色（近暖远冷）
+const COLORS = (() => {
+  const out = [];
+  for (let i = 0; i < 64; i++){
+    const t = i / 63;
+    const hue = 200 * t;              // 0=t 近处红, 200=远处蓝
+    const light = 58 + 10 * (1 - t);
+    out.push(`hsl(${hue.toFixed(0)} 100% ${light.toFixed(0)}%)`);
+  }
+  return out;
+})();
+
+function colorForDist(d){
+  const t = Math.min(0.999, Math.max(0, d / S.maxRange));
+  return COLORS[(t * 63) | 0];
+}
+
+/* ======================= 帧 -> 缓冲 ======================= */
+parser.onFrame = (speed, angs, dists, confs) => {
+  const now = performance.now();
+  S.lastFrameAt = now;
+  S.lastRpm = speed / 6;
+
+  for (let k = 0; k < PTS_PER_FRAME; k++){
+    const d = dists[k], c = confs[k], a = angs[k];
+    if (d < 20 || d > S.maxRange || c < S.minConf) continue;
+    const bin = Math.min(BINS - 1, (a / 360 * BINS) | 0);
+    S.dist[bin] = d;
+    S.conf[bin] = c;
+    S.stamp[bin] = now;
+
+    if (S.records.length < S.recordLimit){
+      S.records.push({t: now, a, d, c});
+    }
+  }
+};
+
+/* ======================= 渲染循环 ======================= */
+function render(){
+  const now = performance.now();
+  const {cx, cy, R} = layout;
+  const dir = S.cw ? 1 : -1;
+  const ps = S.pointSize;
+
+  if (S.trail){
+    ctxP.globalCompositeOperation = 'source-over';
+    ctxP.fillStyle = 'rgba(6,10,16,0.30)';
+    ctxP.fillRect(0, 0, W, H);
+  } else {
+    ctxP.clearRect(0, 0, W, H);
+  }
+
+  let near = Infinity, far = 0, live = 0;
+
+  for (let i = 0; i < BINS; i++){
+    const d = S.dist[i];
+    if (!d) continue;
+
+    let alpha = 1;
+    if (S.trail){
+      const age = (now - S.stamp[i]) / 1000;
+      alpha = 1 - age / 3.0;
+      if (alpha <= 0.02){ S.dist[i] = 0; continue; }
+    }
+
+    const ang = ((i + 0.5) / BINS * 360) * dir;
+    const rad = (ang - 90) * Math.PI / 180;
+    const rr = d / S.maxRange * R;
+    const x = cx + Math.cos(rad) * rr;
+    const y = cy + Math.sin(rad) * rr;
+
+    ctxP.globalAlpha = alpha;
+    ctxP.fillStyle = colorForDist(d);
+    ctxP.fillRect(x - ps / 2, y - ps / 2, ps, ps);
+
+    if (alpha > 0.35){
+      live++;
+      if (d < near) near = d;
+      if (d > far) far = d;
+    }
+  }
+  ctxP.globalAlpha = 1;
+
+  // HUD
+  const silent = (now - S.lastFrameAt) / 1000;
+  const hud = [];
+  if (S.simulating) hud.push('模拟模式');
+  else if (S.connected) hud.push('串口已连接');
+  else hud.push('未连接');
+  hud.push(`活跃点 ${live} / ${BINS}`);
+  hud.push(`最大距离 ${S.maxRange} mm`);
+  if (near < Infinity) hud.push(`近 ${near.toFixed(0)} mm · 远 ${far.toFixed(0)} mm`);
+  if (S.connected && silent > 1.5) hud.push('⚠ 超过 1.5 s 没收到合法帧');
+  $('hud').textContent = hud.join('\n');
+  $('hud').style.whiteSpace = 'pre';
+
+  requestAnimationFrame(render);
+}
+
+/* ======================= 统计（每秒刷新） ======================= */
+let lastBytes = 0, lastFrames = 0, lastRecords = 0;
+setInterval(() => {
+  const fps = parser.frames - lastFrames;
+  const bps = parser.bytes - lastBytes;
+  const pps = S.records.length - lastRecords;
+  lastFrames = parser.frames;
+  lastBytes = parser.bytes;
+  lastRecords = S.records.length;
+
+  $('sFps').textContent = fps;
+  $('sRpm').textContent = S.lastRpm ? S.lastRpm.toFixed(1) : '—';
+  $('sPps').textContent = pps.toLocaleString();
+  $('sFrames').textContent = parser.frames.toLocaleString();
+  $('sRate').textContent = (bps / 1024).toFixed(1) + ' kB/s';
+  $('sCrc').textContent = parser.crcErr;
+
+  const ds = [];
+  for (let i = 0; i < BINS; i++) if (S.dist[i]) ds.push(S.dist[i]);
+  if (ds.length){
+    $('sNear').textContent = Math.min(...ds).toFixed(0) + ' mm';
+    $('sFar').textContent  = Math.max(...ds).toFixed(0) + ' mm';
+  } else {
+    $('sNear').textContent = '—';
+    $('sFar').textContent  = '—';
+  }
+
+  const dot = $('dot');
+  dot.className = '';
+  if (fps > 5) dot.classList.add('live');
+  else if (S.connected || S.simulating) dot.classList.add('on');
+
+  $('hdrStatus').textContent = S.simulating ? '模拟模式'
+    : S.connected ? (fps > 5 ? `出数中 · ${fps} fps` : '已连接 · 无数据')
+    : '未连接';
+}, 1000);
+
+/* ======================= Web Serial / 端口管理 ======================= */
+let knownPorts = [];
+
+const CHIPS = {
+  '1a86:7523': 'CH340',
+  '1a86:55d4': 'CH9102',
+  '1a86:5523': 'CH341',
+  '10c4:ea60': 'CP2102',
+  '10c4:ea70': 'CP2105',
+  '0403:6001': 'FT232',
+  '2341:0043': 'Arduino Uno',
+  '303a:1001': 'ESP32-S2/S3 USB',
+};
+
+function identifyChip(info){
+  if (info.usbVendorId == null) return '';
+  const key = info.usbVendorId.toString(16).padStart(4, '0') + ':' +
+              (info.usbProductId || 0).toString(16).padStart(4, '0');
+  return CHIPS[key] || '';
+}
+
+function portLabel(p, i){
+  let s = `端口 ${i + 1}`;
+  const info = (p && p.getInfo) ? (p.getInfo() || {}) : {};
+  if (info.usbVendorId != null){
+    const vid = info.usbVendorId.toString(16).padStart(4, '0').toUpperCase();
+    const pid = (info.usbProductId || 0).toString(16).padStart(4, '0').toUpperCase();
+    s += ` · ${vid}:${pid}`;
+    const chip = identifyChip(info);
+    if (chip) s += ` (${chip})`;
+  }
+  return s;
+}
+
+async function refreshPorts(keepValue){
+  if (!('serial' in navigator)){
+    $('vPort').textContent = '浏览器不支持';
+    return;
+  }
+  const sel = $('portSel');
+  const prev = keepValue ? sel.value : '';
+  try{
+    knownPorts = await navigator.serial.getPorts();
+  } catch (e){
+    knownPorts = [];
+  }
+  sel.innerHTML = '';
+  if (!knownPorts.length){
+    const o = document.createElement('option');
+    o.value = '';
+    o.textContent = '— 还没授权任何端口，点下面「添加 / 选择端口」—';
+    sel.appendChild(o);
+    $('vPort').textContent = '未选择';
+    return;
+  }
+  knownPorts.forEach((p, i) => {
+    const o = document.createElement('option');
+    o.value = String(i);
+    o.textContent = portLabel(p, i);
+    sel.appendChild(o);
+  });
+  if (prev !== '' && +prev < knownPorts.length) sel.value = prev;
+  $('vPort').textContent = `${knownPorts.length} 个可选`;
+}
+
+async function addPort(){
+  if (!('serial' in navigator)){
+    alert('当前浏览器不支持 Web Serial API。\n\n请用 Chrome / Edge 89 以上版本，\n或双击「启动上位机.bat」通过 localhost 打开。');
+    return;
+  }
+  try{
+    const p = await navigator.serial.requestPort();
+    await refreshPorts(false);
+    const idx = knownPorts.indexOf(p);
+    if (idx >= 0){
+      $('portSel').value = String(idx);
+      $('vPort').textContent = `已选：${portLabel(p, idx)}`;
+    }
+  } catch (e){
+    if (e && e.name !== 'NotFoundError') console.warn(e);
+  }
+}
+
+async function connect(){
+  if (!('serial' in navigator)){
+    alert('当前浏览器不支持 Web Serial API。\n\n请用 Chrome / Edge 89 以上版本打开；\n如果是从文件直接双击打开的，请改用「启动上位机.bat」，\n它会在 localhost 上起一个本地服务再打开页面。');
+    return;
+  }
+  const sel = $('portSel');
+  let port = null;
+
+  if (sel.value !== '' && knownPorts[+sel.value]) port = knownPorts[+sel.value];
+  if (!port){
+    try{
+      port = await navigator.serial.requestPort();
+    } catch (e){
+      return;                       // 用户取消
+    }
+    await refreshPorts(false);
+    const idx = knownPorts.indexOf(port);
+    if (idx >= 0) sel.value = String(idx);
+  }
+
+  try{
+    await port.open({
+      baudRate: parseInt($('baud').value, 10),
+      bufferSize: 1 << 20,
+      flowControl: 'none'
+    });
+    S.port = port;
+    S.connected = true;
+    $('tip').classList.add('hide');
+    $('btnConn').textContent = '断开';
+    $('btnConn').classList.remove('primary');
+    $('btnConn').classList.add('danger');
+    $('btnStart').disabled = false;
+    $('btnSim').disabled = true;
+    sel.disabled = true;
+    $('btnAddPort').disabled = true;
+    $('btnRefresh').disabled = true;
+    $('baud').disabled = true;
+    parser.reset();
+    readLoop();
+  } catch (e){
+    console.error(e);
+    $('hdrStatus').textContent = '打开失败: ' + e.message;
+    alert('打开串口失败：' + e.message +
+          '\n\n常见原因：\n' +
+          '1) 串口被 Arduino IDE / 串口监视器 / 其他上位机占用\n' +
+          '2) 波特率和固件不一致（透传板用 921600，直连雷达用 230400）\n' +
+          '3) 这条线被别的程序打开后没关干净，拔插一次 USB');
+  }
+}
+
+async function readLoop(){
+  try{
+    S.reader = S.port.readable.getReader();
+    while (true){
+      const {value, done} = await S.reader.read();
+      if (done) break;
+      if (value && value.length) parser.feed(value);
+    }
+  } catch (e){
+    console.warn('读取中断', e);
+  } finally {
+    try { S.reader.releaseLock(); } catch (_) {}
+    S.reader = null;
+  }
+}
+
+async function disconnect(){
+  try{
+    if (S.reader){
+      try { await S.reader.cancel(); } catch (_) {}
+    }
+    if (S.port){
+      try { await S.port.close(); } catch (_) {}
+    }
+  } finally {
+    S.port = null;
+    S.connected = false;
+    $('btnConn').textContent = '连接';
+    $('btnConn').classList.add('primary');
+    $('btnConn').classList.remove('danger');
+    $('btnStart').disabled = true;
+    $('btnSim').disabled = false;
+    $('portSel').disabled = false;
+    $('btnAddPort').disabled = false;
+    $('btnRefresh').disabled = false;
+    $('baud').disabled = false;
+    $('tip').classList.remove('hide');
+    await refreshPorts(true);
+  }
+}
+
+async function sendStart(){
+  if (!S.port || !S.port.writable) return;
+  try{
+    const w = S.port.writable.getWriter();
+    await w.write(START_CMD);
+    w.releaseLock();
+    $('hdrStatus').textContent = '已发送启动命令';
+  } catch (e){
+    alert('写入失败：' + e.message);
+  }
+}
+
+/* ======================= 模拟模式 ======================= */
+let simTimer = null, simAngle = 0;
+function startSim(){
+  if (S.connected) return;
+  S.simulating = true;
+  $('btnSim').disabled = true;
+  $('btnSim').textContent = '模拟运行中…';
+  $('tip').classList.add('hide');
+  $('btnConn').disabled = true;
+
+  const ROOM_W = 4200, ROOM_H = 3000;   // 矩形房间，单位 mm
+  simTimer = setInterval(() => {
+    const now = performance.now();
+    // 一圈 620 点，模拟 420 rpm 下的角分辨率
+    for (let n = 0; n < 60; n++){
+      simAngle = (simAngle + 0.58) % 360;
+      const rad = simAngle * Math.PI / 180;
+      const dx = Math.sin(rad), dy = Math.cos(rad);
+      // 与矩形四壁求交
+      let tMin = Infinity;
+      if (Math.abs(dx) > 1e-6){
+        for (const tx of [(ROOM_W / 2) / dx, (-ROOM_W / 2) / dx]){
+          if (tx > 0){
+            const y = dy * tx;
+            if (Math.abs(y) <= ROOM_H / 2) tMin = Math.min(tMin, tx);
+          }
+        }
+      }
+      if (Math.abs(dy) > 1e-6){
+        for (const ty of [(ROOM_H / 2) / dy, (-ROOM_H / 2) / dy]){
+          if (ty > 0){
+            const x = dx * ty;
+            if (Math.abs(x) <= ROOM_W / 2) tMin = Math.min(tMin, ty);
+          }
+        }
+      }
+      let d = tMin === Infinity ? 0 : tMin;
+      // 加一根柱子
+      const cx2 = -1200, cy2 = 900, pr = 260;
+      const vx = -cx2, vy = -cy2;
+      const proj = vx * dx + vy * dy;
+      const perp2 = (vx * vx + vy * vy) - proj * proj;
+      if (proj > 0 && perp2 < pr * pr){
+        const hit = proj - Math.sqrt(pr * pr - perp2);
+        if (hit > 0) d = Math.min(d, hit);
+      }
+      d += (Math.random() - 0.5) * 12;
+      if (d <= 0 || d > S.maxRange) continue;
+      const bin = Math.min(BINS - 1, (simAngle / 360 * BINS) | 0);
+      S.dist[bin] = d;
+      S.conf[bin] = 200;
+      S.stamp[bin] = now;
+    }
+    S.lastFrameAt = now;
+    S.lastRpm = 420;
+    parser.frames += 30;
+    parser.bytes += 30 * FRAME_LEN;
+    S.records.push({t: now, a: simAngle, d: ROOM_H / 2, c: 200});
+  }, 33);
+}
+
+function stopSim(){
+  clearInterval(simTimer);
+  simTimer = null;
+  S.simulating = false;
+  $('btnSim').disabled = false;
+  $('btnSim').textContent = '进入模拟模式（无硬件演示）';
+  $('btnConn').disabled = false;
+}
+
+/* ======================= 导出 ======================= */
+function download(blob, name){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+function stamp(){
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+
+$('btnCsv').onclick = () => {
+  const rows = ['host_time_s,angle_deg,distance_mm,confidence'];
+  const t0 = S.records.length ? S.records[0].t : performance.now();
+  for (const r of S.records){
+    rows.push(`${((r.t - t0) / 1000).toFixed(3)},${r.a.toFixed(2)},${r.d},${r.c}`);
+  }
+  download(new Blob([rows.join('\n')], {type: 'text/csv;charset=utf-8'}),
+           `lidar-points-${stamp()}.csv`);
+};
+
+$('btnPng').onclick = () => {
+  const out = document.createElement('canvas');
+  out.width = cPts.width; out.height = cPts.height;
+  const g = out.getContext('2d');
+  g.fillStyle = '#060a10';
+  g.fillRect(0, 0, out.width, out.height);
+  g.drawImage(cGrid, 0, 0);
+  g.drawImage(cPts, 0, 0);
+  out.toBlob(b => download(b, `lidar-scan-${stamp()}.png`));
+};
+
+/* ======================= 控件绑定 ======================= */
+$('btnConn').onclick = () => S.connected ? disconnect() : connect();
+$('btnStart').onclick = sendStart;
+$('btnSim').onclick = () => S.simulating ? stopSim() : startSim();
+$('btnAddPort').onclick = addPort;
+$('btnRefresh').onclick = () => refreshPorts(true);
+$('portSel').onchange = () => {
+  const i = +$('portSel').value;
+  $('vPort').textContent = knownPorts[i] ? portLabel(knownPorts[i], i) : '未选择';
+};
+
+$('range').oninput = e => {
+  S.maxRange = +e.target.value;
+  $('vRange').textContent = S.maxRange + ' mm';
+  drawGrid();
+  ctxP.clearRect(0, 0, W, H);
+  for (let i = 0; i < BINS; i++) S.dist[i] = 0;
+};
+$('conf').oninput = e => {
+  S.minConf = +e.target.value;
+  $('vConf').textContent = S.minConf;
+};
+$('psize').oninput = e => {
+  S.pointSize = +e.target.value;
+  $('vSize').textContent = S.pointSize + ' px';
+};
+$('trail').onchange = e => {
+  S.trail = e.target.checked;
+  if (!S.trail) ctxP.clearRect(0, 0, W, H);
+};
+$('cw').onchange = e => {
+  S.cw = e.target.checked;
+  ctxP.clearRect(0, 0, W, H);
+};
+
+// 快捷键：空格暂停拖尾
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space' && e.target === document.body){
+    e.preventDefault();
+    const t = $('trail');
+    t.checked = !t.checked;
+    S.trail = t.checked;
+  }
+});
+
+/* ======================= 启动 ======================= */
+if (!('serial' in navigator)){
+  $('tipBox').innerHTML =
+    '<b class="bad">当前浏览器不支持 Web Serial API</b><br><br>' +
+    '请用 <b>Chrome</b> 或 <b>Edge 89+</b> 打开。<br>' +
+    '如果是双击 HTML 直接打开的（地址栏是 <code>file://</code>），' +
+    '部分浏览器会禁用串口功能 —— 请改双击桌面上的 <b>「启动上位机.bat」</b>，' +
+    '它会用 <code>localhost</code> 起本地服务再打开同一页面。<br><br>' +
+    '仍然可以用「进入模拟模式」看界面效果。';
+}
+
+resize();
+requestAnimationFrame(render);
+
+if ('serial' in navigator){
+  refreshPorts(false);
+  navigator.serial.addEventListener('connect',    () => refreshPorts(true));
+  navigator.serial.addEventListener('disconnect', () => refreshPorts(true));
+}
+</script>
+</body>
+</html>
