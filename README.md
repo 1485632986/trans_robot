@@ -53,7 +53,7 @@ make clean
 
 仿真使用 Docker Engine / Docker Desktop 与 Compose v2，默认 `linux/amd64`，仅启动静态场景和 `/clock` 桥接；尚未接入可运动底盘和导航。机载部署在 RK3588 Linux ARM64 上执行，首次运行前按 `07_deploy/README.md` 配置设备标识。`robot-up` 当前仅发布机器人描述，不会控制电机。
 
-本机 ROS 构建需要先加载 Jazzy 环境及安装 colcon、ament_cmake、launch_ros、robot_state_publisher。固件构建需要先加载 ESP-IDF 5.5 环境。`flash-fw` 会执行实际烧录，必须显式指定 `PORT`；初始固件只打印日志，不配置电机输出或 PSRAM。
+本机 ROS 构建需要先加载 Jazzy 环境及安装 colcon、ament_cmake、launch_ros、robot_state_publisher。固件使用 ESP-IDF 5.5.7；`flash-fw` 会执行实际烧录，必须先备份并显式指定 `PORT`。[ESP32-S3 无电机台架固件](03_firmware/mcu_base/README.md) 已完成 [Windows 串口实板验证](08_verification/05_mcu_bench_report.md)，只计算轮速目标，不配置电机输出或 PSRAM。
 
 ```powershell
 python -m venv .venv
