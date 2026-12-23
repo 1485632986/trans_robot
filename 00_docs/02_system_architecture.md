@@ -9,7 +9,8 @@ flowchart LR
     Vision --> Gateway
     Gateway <--> Bringup[ROS 2 任务与状态]
     Lidar[2D 雷达 / CH340] --> Driver[bot_driver]
-    Nav[bot_nav] --> Driver
+    Driver -->|/scan| Nav[bot_nav / SLAM Toolbox]
+    Nav -->|/map| Grid[二维占用栅格]
     Driver <-->|串口草案| MCU[ESP32-S3]
     MCU -->|脉冲 / 方向，待实现| Motor[两路闭环步进驱动器]
     Stop[独立硬件急停回路] --> Motor
@@ -19,8 +20,8 @@ flowchart LR
 | 模块 | 输入 / 输出 | 当前实现 |
 | --- | --- | --- |
 | bot_description | 几何与 TF | 示意 URDF，尺寸待确认 |
-| bot_driver | 串口、轮速、里程计、雷达数据 | 包占位，未接设备 |
-| bot_nav | 地图、定位、任务目标 / 规划速度 | 包占位，未配置 Nav2 |
+| bot_driver | 串口、轮速、里程计、雷达数据 | CH340 雷达独立发布 `/scan`；已有底盘串口协议库，实车轮速和里程计待接入 |
+| bot_nav | 扫描、TF / 栅格地图 | [SLAM Toolbox](../04_robot_ws/src/bot_nav/README.md) 静止链路与地图存取已验证；移动建图和 Nav2 规划控制未验证 |
 | bot_bringup | 模式和配置 / 启动组合 | 仅 robot_state_publisher |
 | mcu_base | 速度与停止 / 状态与故障 | 仅启动日志，无电机控制 |
 | vision_service | 图像 / 识别事件 | 目录占位，模型不入仓 |

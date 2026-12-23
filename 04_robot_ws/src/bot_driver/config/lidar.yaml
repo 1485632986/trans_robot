@@ -1,0 +1,9 @@
+/**:
+  ros__parameters:
+    frame_id: laser_link
+    baudrate: 230400
+    clockwise: true
+    bins: 600
+    # Bench filters in metres, not manufacturer-certified range limits.
+    range_min: 0.05
+    range_max: 8.0

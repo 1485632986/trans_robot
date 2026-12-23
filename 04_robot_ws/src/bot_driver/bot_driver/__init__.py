@@ -1,4 +1,4 @@
-"""bot_driver 底盘串口协议与安全失效状态机包。"""
+"""底盘串口协议、安全失效状态机与二维激光雷达驱动。"""
 
 from .serial_protocol import (
     MAX_FRAME_BYTES,

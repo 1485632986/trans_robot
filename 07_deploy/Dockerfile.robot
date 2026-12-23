@@ -3,8 +3,13 @@ FROM ros:jazzy-ros-base
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-colcon-common-extensions \
+    python3-serial \
+    ros-jazzy-ament-cmake-python \
+    ros-jazzy-sensor-msgs \
     ros-jazzy-ament-cmake \
     ros-jazzy-launch-ros \
+    ros-jazzy-slam-toolbox \
+    ros-jazzy-nav2-map-server \
     ros-jazzy-robot-state-publisher \
     && rm -rf /var/lib/apt/lists/*
 

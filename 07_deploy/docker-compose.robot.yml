@@ -12,7 +12,7 @@ services:
     environment:
       ROS_DOMAIN_ID: "${ROS_DOMAIN_ID:-0}"
       ROS_AUTOMATIC_DISCOVERY_RANGE: LOCALHOST
-    # Add verified device paths in a local override when a driver is implemented.
+    # See 04_robot_ws/src/bot_driver/README.md before mapping a verified lidar.
     # No device mapping or motor control is enabled in this scaffold.
     logging:
       driver: local

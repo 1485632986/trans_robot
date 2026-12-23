@@ -1,6 +1,6 @@
 # ROS 2 工作空间
 
-四个包均采用 `ament_cmake`，初始状态可被 colcon 发现；仅 `bot_description` 和 `bot_bringup` 安装示意描述与启动文件。`bot_driver`、`bot_nav` 目前只安装空配置目录，不包含驱动或导航节点。
+四个包均采用 `ament_cmake`。`bot_driver` 提供 [CH340 实机激光雷达节点](src/bot_driver/README.md) 和底盘协议库。`bot_nav` 提供 [SLAM Toolbox 启动与静止台架验证](src/bot_nav/README.md)。雷达和建图单独启动，默认的 `bot_bringup` 不打开串口。
 
 ```sh
 source /opt/ros/jazzy/setup.bash

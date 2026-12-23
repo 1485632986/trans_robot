@@ -2,10 +2,16 @@
 <package format="3">
   <name>bot_nav</name>
   <version>0.1.0</version>
-  <description>Navigation configuration scaffold; navigation not implemented.</description>
+  <description>2D SLAM Toolbox mapping. No motion control or path planning.</description>
   <maintainer email="maintainer@example.invalid">Project maintainer (replace before release)</maintainer>
   <license>UNLICENSED</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ros2launch</exec_depend>
+  <exec_depend>slam_toolbox</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>nav2_map_server</exec_depend>
   <export>
     <build_type>ament_cmake</build_type>
   </export>

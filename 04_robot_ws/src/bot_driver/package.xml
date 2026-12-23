@@ -2,10 +2,18 @@
 <package format="3">
   <name>bot_driver</name>
   <version>0.1.0</version>
-  <description>Hardware driver scaffold; no device communication implemented.</description>
+  <description>CH340 2D lidar driver and chassis serial protocol.</description>
   <maintainer email="maintainer@example.invalid">Project maintainer (replace before release)</maintainer>
   <license>UNLICENSED</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>ament_cmake_python</buildtool_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>python3-serial</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ros2launch</exec_depend>
+  <test_depend>ament_cmake_pytest</test_depend>
   <export>
     <build_type>ament_cmake</build_type>
   </export>
