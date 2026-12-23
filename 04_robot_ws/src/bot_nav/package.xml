@@ -2,10 +2,11 @@
 <package format="3">
   <name>bot_nav</name>
   <version>0.1.0</version>
-  <description>2D SLAM Toolbox mapping. No motion control or path planning.</description>
+  <description>2D SLAM Toolbox mapping, Nav2 localization/planning configs and offline route planner.</description>
   <maintainer email="maintainer@example.invalid">Project maintainer (replace before release)</maintainer>
   <license>UNLICENSED</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>ament_cmake_python</buildtool_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>ros2launch</exec_depend>

@@ -2,9 +2,10 @@
 name: trans-robot-sim-testing
 description: >-
   Runbook for testing, regression-checking, and troubleshooting the trans_robot
-  Gazebo simulation stack (192.168.3.189) and main-repo SIL-001/SIL-002 gates.
+  Gazebo simulation stack (192.168.3.189), main-repo SIL-001~007 gates, L1~L4
+  lidar/odom/SLAM/Nav2 offline verification, and isolated ROS 2 Jazzy builds.
   Use when running simulation API retests, diagnosing waypoint_controller stalls,
-  building the local .venv verification environment, or running SIL-001/SIL-002.
+  building .venv, running SIL/L1~L4 regression suites, or verifying colcon builds.
 ---
 
 # trans_robot 仿真测试与主仓 SIL 验证指南
@@ -60,3 +61,36 @@ description: >-
      timeout 8 ros2 topic echo /clock rosgraph_msgs/msg/Clock --once
      ```
    - 采集镜像 ID（`docker image inspect diy-inspection-robot/sim:dev --format '{{.Id}}'`）与日志后，立即执行 `down` 清理容器。
+
+## 5. 主仓 SIL-002~007、L1~L4 全量回归与四包编译
+
+1. **全套 Python 自动化回归（25 项单测 + 11 项 Broker 回环）**：
+   ```sh
+   PYTHONPATH=04_robot_ws/src/bot_driver:04_robot_ws/src/bot_nav:05_edge_bridge \
+     .venv/bin/python -m unittest -v \
+     04_robot_ws/src/bot_driver/test/test_lidar.py \
+     04_robot_ws/src/bot_driver/test/test_l1_calibration.py \
+     04_robot_ws/src/bot_driver/test/test_l2_odom_sync.py \
+     06_simulation/tests/test_l3_mobile_slam.py \
+     06_simulation/tests/test_l4_nav2_and_sil006.py \
+     06_simulation/tests/test_sil003_005_serial_safety.py \
+     06_simulation/tests/test_sil007_mqtt_resilience.py \
+     && .venv/bin/python 06_simulation/tests/test_sil002_mqtt_contract.py
+   ```
+2. **ROS 2 Jazzy 四包离线隔离编译验证（不污染宿主机）**：
+   修改 `04_robot_ws/src/` 任意包的 `CMakeLists.txt`、`package.xml` 或 Python 模块后，使用已构建的 `diy-inspection-robot/sim:dev` 镜像只读挂载编译并验证模块导入：
+   ```sh
+   docker run --rm --network none -v "$PWD/04_robot_ws/src:/tmp/ws/src:ro" \
+     diy-inspection-robot/sim:dev bash -c \
+     "source /opt/ros/jazzy/setup.bash && cd /tmp/ws && colcon build --symlink-install \
+      && source install/setup.bash && python3 -c 'import bot_driver, bot_driver.lidar, bot_driver.odometry, bot_driver.serial_protocol, bot_nav, bot_nav.route_planner; print(\"ROS2 Jazzy imports OK\")'"
+   ```
+3. **L1~L4 关键协议细节**：
+   - `bot_driver.scan_stream` 导出的 ndjson 键名为 `start`（rad）、`step`（rad）、`mm`（毫米或 `null`），而非 `angle_min` / `ranges`；
+   - 顺时针雷达（`lidar_node.py`）输出**负 `time_increment`**（`ranges[0]` 最晚、`ranges[-1]` 最早），检验 TF 覆盖必须同时检查 `min/max(stamp, stamp + (bins - 1) * time_increment)`。
+
+## 6. 实机验收边界与 Git 协作规范
+
+- **严守实机与离线边界**：离线/仿真验证通过仅代表软件与配置就绪（在 `00_docs/05_progress_board.md` 标为 `🚧`），**绝不可冒充现场物理标靶（L1）、底盘编码器实测（L2）、实车移动建图（L3）或实车导航授权（L4）通过**。
+- **门禁如实口径**：`06_simulation/仿真环境/` 中仍有 25 项 `check_repository.py` 既有失败（`.png` / `logs/` / `deploy.ps1`），在清理或适配白名单前**仅声明“本次新增与修改文件 0 报错”，不得将全仓门禁标为通过**。
+- **多端同步与提交**：开始接手任务前先 `git pull --ff-only origin main` 并核对 `00_docs/05_progress_board.md`；本机未设全局 git 作者时，通过 `git -c user.name=<author> -c user.email=<email> commit` 沿用仓库既有提交者，不改动全局配置。

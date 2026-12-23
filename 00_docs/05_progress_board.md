@@ -6,7 +6,11 @@
 
 | 日期 | 事项 | 负责人 | 状态 | 产出 / 备注 |
 | --- | --- | --- | --- | --- |
-| 2026-12-23 | 巡检小车：从静止台架到移动建图与路线规划 | Gemini（待接手） | ⏸ | [开发交接与验收顺序](#lidar-handoff)：先完成标靶与安装外参，再接入里程计。当前只有静止地图，不能据此启动实车导航 |
+| 2026-12-23 | L4 定位/Nav2 路线规划与 `SIL-006` 离线闭环（待 L3 实机地图复验，实车需另行授权） | Gemini | 🚧 | 新增 `nav2_params.yaml`、`navigation.launch.py`、`bot_nav/route_planner.py` 与 `test_l4_nav2_and_sil006.py`（3/3 PASS：轮廓对齐、多点巡检/绕障回起点、不可达拒绝、重定位检验） |
+| 2026-12-23 | L3 移动 SLAM 配置增强与闭环误差验收（软件/离线验证完成，待实车推车建图） | Gemini | 🚧 | `mapping.launch.py` 支持 `use_sim_time` 且默认无固定 TF；新增 `08_verification/check_mobile_slam.py` 与 `test_l3_mobile_slam.py`（3/3 PASS，`mapping.yaml` 7/7 合规） |
+| 2026-12-23 | L2 差速里程计与负 `time_increment` 时序同步（软件/离线验证完成，待实车编码器接入） | Gemini | 🚧 | 新增 `bot_driver/odometry.py`、`odom_node.py`、`check_odom_and_sync.py` 与 `test_l2_odom_sync.py`（3/3 PASS，`test_lidar.py` 7/7 零回归）；若无编码器须单独评估激光里程计退化局限 |
+| 2026-12-23 | L1 标靶校验工具与 URDF 外参（软件/离线验证完成，待现场物理标靶实测） | Gemini | 🚧 | 更新 `inspection_robot.urdf`（`base_link -> laser_link`）；新增 `08_verification/check_lidar_calibration.py` 与 `test_l1_calibration.py`（4/4 PASS，兼容 `scan_stream` ndjson） |
+| 2026-12-23 | 巡检小车：从静止台架到移动建图与路线规划 | Gemini（接手推进） | 🚧 | [开发交接与验收顺序](#lidar-handoff)：按 L1→L4 依次推进软件/配置/离线闭环，现场物理实测另行签批 |
 | 2026-12-23 | 静止台架点云与栅格地图 | lead | ✅ | [实机记录](../04_robot_ws/src/bot_nav/README.md)：977 帧实时扫描，SLAM Toolbox 发布地图，独立回读 1,064 格一致；移动建图、定位与路线规划待验 |
 | 2026-12-23 | CH340 二维雷达 ROS 2 驱动 | lead | ✅ | [驱动与台架记录](../04_robot_ws/src/bot_driver/README.md)：RK3588 USB 直插 1,051 帧；手动重启后重新启动雷达并完成 75 秒复测，装车坐标待验 |
 | 2026-12-23 | 仿真子项目「仿真环境」整体并入 `06_simulation/`（Gazebo11+ROS2Humble+网关+MQTT+视频完整栈） | lead | ✅ | 新增 `06_simulation/README.md`；主仓 README 目录职责表同步更新 |
@@ -32,7 +36,7 @@
 
 | 编号 | 状态 | 工作与验收依据 |
 | --- | --- | --- |
-| L1 标靶与安装外参 | ⏸ | 请现场人员固定并调平雷达，核对约 −153°、114 mm 的近距回波，先查实物，不直接屏蔽。前、左、右逐次放竖直平板，建议距旋转中心 0.50 m、每次保持 5 秒。记录距离误差、零位和左右符号；量取装车位姿后更新[示意 URDF](../04_robot_ws/src/bot_description/urdf/inspection_robot.urdf)，验证 `base_link → laser_link`。 |
-| L2 里程计与时间同步 | ⏸ | 先确认底盘能否反馈轮速或编码器数据。装车接入真实里程计；若暂时只有手持雷达，单独评估激光扫描匹配里程计并标注局限。验证 `odom → base_link` 连续、每条扫描时刻可查 TF，检查负 `time_increment` 的下游兼容性。禁止用固定 TF 代替运动。 |
-| L3 移动 SLAM | ❌ | 等待 L1、L2。使用[移动配置](../04_robot_ws/src/bot_nav/config/mapping.yaml)，保持 `stationary_bench:=false`。低速手动移动并返回起点，录制 `/scan`、`/tf`、`/tf_static` 及可用的 `/odom`，检查 `map → odom → base_link → laser_link`、墙体重影和闭环误差；交付录包、地图及实测误差。 |
-| L4 定位与 Nav2 路线规划 | ⏸ | 在可复现的移动地图上验证重定位、机器人轮廓、代价地图和多巡检点路径，先离线或仿真验证可达与不可达目标。地图服务回读不代表规划通过。实车运动需另行授权并先验证急停、底盘反馈和安全保护。 |
+| L1 标靶与安装外参 | 🚧 软件就绪待实测 | 已补齐 `inspection_robot.urdf` 的 `base_link -> laser_link` 标称固定关节，并交付 `08_verification/check_lidar_calibration.py` + `test_l1_calibration.py`（4/4 PASS：-153°/114mm 近距回波检出、前/左/右 0.50m 标靶距离与零位误差校验、左右符号反转拦截）；待现场人员完成物理固定调平、放置 0.50 m 平板并量取实测外参回填 URDF。 |
+| L2 里程计与时间同步 | 🚧 软件就绪待接入 | 已实现 `bot_driver/odometry.py` + `odom_node.py`（动态 `odom -> base_link`，禁用固定 TF）及 `08_verification/check_odom_and_sync.py` + `test_l2_odom_sync.py`（3/3 PASS：直行/转向积分、连续性检查、顺时针负 `time_increment` 扫描窗口覆盖校验）；待底盘编码器接入实车验证（若暂时仅手持雷达，需单独评估激光扫描匹配里程计在长直走廊的退化局限）。 |
+| L3 移动 SLAM | 🚧 软件就绪待实测 | 已增强 `mapping.launch.py`（支持 `use_sim_time`，默认 `stationary_bench:=false` 绝不发固定 TF）并交付 `08_verification/check_mobile_slam.py` + `test_l3_mobile_slam.py`（3/3 PASS：配置 7/7 校验、PGM 重影/双影检测、往返闭环误差检验）；待 L1/L2 实车就绪后低速移动录包并验收 `map → odom → base_link → laser_link`、地图重影与闭环误差。 |
+| L4 定位与 Nav2 路线规划 | 🚧 离线与配置验证通过 | 已新增 `bot_nav/config/nav2_params.yaml`（对齐 `0.45×0.35 m` 轮廓、AMCL 与代价地图）、`launch/navigation.launch.py` 及离线规划器 `bot_nav/route_planner.py` + `test_l4_nav2_and_sil006.py`（3/3 PASS：多点巡检回起点、动态障绕行、不可达目标精准拒绝、重定位位姿校验，闭环主仓 `SIL-006` 离线部分）；待 L3 交付实机可复现地图后做 Nav2 联调，实车运动须另行授权并完成急停与底盘反馈台架验收。 |

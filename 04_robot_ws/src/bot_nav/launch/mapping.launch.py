@@ -20,6 +20,7 @@ def mapping(context):
                        "--x", "0", "--y", "0", "--z", "0"],
         ))
 
+    use_sim_time = LaunchConfiguration("use_sim_time").perform(context)
     params = PathJoinSubstitution([
         FindPackageShare("bot_nav"), "config", "stationary.yaml" if bench else "mapping.yaml",
     ])
@@ -27,7 +28,7 @@ def mapping(context):
         PythonLaunchDescriptionSource(PathJoinSubstitution([
             FindPackageShare("slam_toolbox"), "launch", "online_async_launch.py",
         ])),
-        launch_arguments={"use_sim_time": "false", "slam_params_file": params,
+        launch_arguments={"use_sim_time": use_sim_time, "slam_params_file": params,
                           "autostart": "true", "use_lifecycle_manager": "false"}.items(),
     ))
     return actions
@@ -38,6 +39,10 @@ def generate_launch_description():
         DeclareLaunchArgument(
             "stationary_bench", default_value="false", choices=["true", "false"],
             description="Fixed laser on an isolated ROS graph only. Never use during motion.",
+        ),
+        DeclareLaunchArgument(
+            "use_sim_time", default_value="false", choices=["true", "false"],
+            description="Set true only for rosbag replay or Gazebo simulation.",
         ),
         OpaqueFunction(function=mapping),
     ])

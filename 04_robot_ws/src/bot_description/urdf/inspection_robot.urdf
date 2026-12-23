@@ -1,6 +1,7 @@
 <?xml version="1.0"?>
 <robot name="inspection_robot">
-  <!-- Illustrative dimensions only. Replace after mechanical review. -->
+  <!-- Illustrative dimensions and nominal laser extrinsics only.
+       Replace base_to_laser_joint origin after L1 bench measurement. -->
   <link name="base_link">
     <visual>
       <origin xyz="0 0 0.1"/>
@@ -12,4 +13,22 @@
       <geometry><box size="0.45 0.35 0.20"/></geometry>
     </collision>
   </link>
+
+  <link name="laser_link">
+    <visual>
+      <origin xyz="0 0 0"/>
+      <geometry><cylinder radius="0.035" length="0.04"/></geometry>
+      <material name="lidar"><color rgba="0.15 0.15 0.18 1"/></material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0"/>
+      <geometry><cylinder radius="0.035" length="0.04"/></geometry>
+    </collision>
+  </link>
+
+  <joint name="base_to_laser_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="laser_link"/>
+    <origin xyz="0.12 0.0 0.23" rpy="0 0 0"/>
+  </joint>
 </robot>
