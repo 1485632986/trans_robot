@@ -144,6 +144,12 @@ class MqttBridge(Node):
         if publisher is None:
             self.get_logger().warn(f'MQTT message on unexpected topic: {msg.topic}')
             return
+        # Bidirectional comm-loss: block inbound platform cmd during hold
+        # while keeping /sim/debug reachable for operator rescue (risk.md R4).
+        if time.monotonic() < self.hold_until and msg.topic == self.topic_mqtt_cmd:
+            self.get_logger().warn(
+                f'comm hold active: dropped inbound MQTT cmd on {msg.topic}')
+            return
         out = String()
         out.data = msg.payload.decode('utf-8', 'replace')
         publisher.publish(out)
