@@ -14,8 +14,8 @@
 ## 1. FT 功能测试（已执行 ✅）
 | ID | 用例 | 步骤 | 预期 | 状态 |
 |---|---|---|---|---|
-| FT-01 | 全路线巡检 | POST /tasks {"route":"full"} → 等 ~4min | done / 100.0 / P10；沿途 moving→inspecting 状态机 | ✅ |
-| FT-02 | 指定点位任务 | POST {"points":["P01","P02"]} | done/100，机器人停 P02 | ✅ |
+| FT-01 | 全路线巡检 | POST /tasks {"route":"full"} → 等 ~4min | done / 100.0 / P10；沿途 moving→inspecting 状态机 | ❌（2026-12-23 回归失败：P01 rotate_to_yaw 触发 hold=rotate 死锁） |
+| FT-02 | 指定点位任务 | POST {"points":["P01","P02"]} | done/100，机器人停 P02 | ❌（2026-12-23 回归失败：P01 rotate_to_yaw 触发 hold=rotate 死锁） |
 | FT-03 | 取消运行中任务 | DELETE /tasks/{id} | 204 → GET 404，机器人停止 | ✅ |
 | FT-04 | 手动点动 | POST /robot/cmd jog {linear:-0.3, duration:4} | 位移≈1.2m 后自动停（控制器日志 for 4.00s） | ✅ |
 | FT-05 | 停车指令 | jog {0,0,0.05} | 立即停 | ✅ |
@@ -25,7 +25,7 @@
 | FT-09 | 到点自动抓拍 | 任务运行后列 snapshots | {point}_{ts}.jpg 逐点出现 | ✅ |
 | FT-10 | 自定义轨迹（waypoints） | POST {"waypoints":[{x,y},...]} | 机器人依次到达自由坐标（实测 (4,0.8) 位移 4.03m） | ✅ |
 | FT-11 | 循环模式（loop:true） | 短环路 2 点 + loop | 控制器日志「task loop: wrapping to lap start」+ 持续巡航，DELETE 可停 | ✅ |
-| FT-12 | 轨迹边界校验 | waypoints 超 \|x\|>5.5/\|y\|>3.5、>50 点 | 400 与明确 detail | ✅（代码路径，可复测） |
+| FT-12 | 轨迹边界校验 | waypoints 超 \|x\|>5.5/\|y\|>3.5、>50 点 | 400 与明确 detail | ✅（2026-12-23 实测通过） |
 
 ## 2. IC 接口符合性（对照 docs/interface-spec.md，抽测 ≥5）
 | ID | 用例 | 预期 | 状态 |

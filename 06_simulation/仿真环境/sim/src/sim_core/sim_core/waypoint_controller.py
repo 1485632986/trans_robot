@@ -570,7 +570,9 @@ class WaypointController(Node):
             if math.hypot(tx - x, ty - y) <= self.arrival_radius:
                 self._arrive_at_point(name)
                 return
-            if self._rotate_blocked():
+            if self.task_free and self._rotate_blocked():
+                # Named patrol points stand 0.3 m from racks by design
+                # (lidar reads ~0.13-0.14 m), so exempt them like drive.
                 self.hold = 'rotate'
                 self._publish_zero_twist()
                 if not self.rotate_block_logged:
@@ -627,7 +629,9 @@ class WaypointController(Node):
                                 clamp(1.5 * err, -self.w_drive_cap, self.w_drive_cap))
 
         elif self.phase == 'rotate_to_yaw':
-            if self._rotate_blocked():
+            if self.task_free and self._rotate_blocked():
+                # Named patrol points stand 0.3 m from racks by design
+                # (lidar reads ~0.13-0.14 m), so exempt them like drive.
                 self.hold = 'rotate'
                 self._publish_zero_twist()
                 if not self.rotate_block_logged:
