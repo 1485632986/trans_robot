@@ -1,0 +1,6 @@
+# Gateway runtime dependencies. Major versions are pinned so container builds
+# stay reproducible while still receiving patch/minor updates.
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.32,<1.0
+paho-mqtt>=1.6,<2.0
+PyYAML>=6.0,<7.0

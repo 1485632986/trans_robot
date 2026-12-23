@@ -1,0 +1,6 @@
+# mediamtx · 默认端口即符合规划：RTSP 8554 / WebRTC(WHEP) 8889 / HLS 8888
+# 流路径由 sim-core ffmpeg 推流创建：cam_visible（cam_thermal 预留）
+logLevel: info
+paths:
+  cam_visible:
+  cam_thermal:

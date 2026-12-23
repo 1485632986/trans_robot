@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<sdf version="1.6">
+  <model name="pillar">
+    <pose>0 0 1.0 0 0 0</pose>
+    <link name="link">
+      <inertial>
+        <mass>60.0</mass>
+        <inertia><ixx>22.5</ixx><iyy>22.5</iyy><izz>1.6</izz></inertia>
+      </inertial>
+      <collision name="collision">
+        <geometry><box><size>0.4 0.4 2.0</size></box></geometry>
+      </collision>
+      <visual name="visual">
+        <geometry><box><size>0.4 0.4 2.0</size></box></geometry>
+        <material><ambient>0.55 0.55 0.58 1</ambient><diffuse>0.55 0.55 0.58 1</diffuse></material>
+      </visual>
+    </link>
+  </model>
+</sdf>

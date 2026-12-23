@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>巡检仿真调试台 · Inspection Sim Console</title>
+<style>
+  body { font-family: "Microsoft YaHei", sans-serif; margin: 0; background: #14181f; color: #dfe6ee; }
+  header { padding: 10px 16px; background: #1b2230; display: flex; gap: 24px; align-items: baseline; }
+  header h1 { font-size: 16px; margin: 0; color: #7fb2ff; }
+  header .stat { font-size: 13px; color: #9fb3c8; }
+  main { display: grid; grid-template-columns: 640px minmax(360px, 1fr) 560px; gap: 12px; padding: 12px; align-items: stretch; }
+  .card { background: #1b2230; border-radius: 8px; padding: 10px; }
+  .card h2 { font-size: 14px; margin: 2px 0 8px; color: #7fb2ff; }
+  video { width: 600px; height: 450px; background: #000; border-radius: 6px; display: block; }
+  img.snap { width: 296px; border-radius: 6px; background: #000; }
+  .row { display: flex; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
+  button { background: #2b3a52; color: #dfe6ee; border: 1px solid #3d5375; border-radius: 5px;
+           padding: 6px 10px; cursor: pointer; font-size: 13px; }
+  button:hover { background: #3d5375; }
+  button.warn { background: #5a3b2b; border-color: #7a5038; }
+  #log { flex: 1 1 auto; min-height: 420px; overflow-y: auto; font: 12px/1.5 Consolas, monospace; }
+  .tall { display: flex; flex-direction: column; }
+  .tall h2 { flex-shrink: 0; }
+  .ok { color: #7ee787; } .warn { color: #ffa657; } .crit { color: #ff7b72; } .info { color: #9fb3c8; }
+  input { width: 64px; background: #14181f; color: #dfe6ee; border: 1px solid #3d5375; border-radius: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>巡检机器人仿真调试台</h1>
+  <span class="stat" id="wsstat">WS: 连接中…</span>
+  <span class="stat" id="state">state: -</span>
+  <span class="stat" id="battery">battery: -</span>
+  <span class="stat" id="pose">pose: -</span>
+  <span class="stat" id="front">前方: -</span>
+  <span class="stat" id="hold">停障: -</span>
+</header>
+<main>
+  <div>
+    <div class="card">
+      <h2>可见光实时流（WebRTC / WHEP）</h2>
+      <video id="video" autoplay muted playsinline></video>
+      <div class="row">
+        <button id="btnPlay">重连视频</button>
+        <button onclick="openGazebo()">打开 Gazebo 原生界面</button>
+        <button onclick="snap('visible')">抓拍-可见光</button>
+        <button onclick="snap('thermal')">抓拍-热成像</button>
+        <button class="warn" onclick="inject('comm_loss', null, 8)">通信中断 8s</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>最新抓拍</h2>
+      <div class="row">
+        <img class="snap" id="snapVisible" alt="可见光快照">
+        <img class="snap" id="snapThermal" alt="热成像快照">
+      </div>
+    </div>
+  </div>
+  <div class="card tall">
+    <h2>实时遥测 / 事件（WS /ws/telemetry）</h2>
+    <div id="log"></div>
+  </div>
+  <div>
+    <div class="card">
+      <h2>任务与控制</h2>
+      <button onclick="task(['P01','P02','P03'])">3 点任务</button>
+      <button onclick="task('full')">全路线 10 点</button>
+      <button class="warn" onclick="cancel()">取消当前任务</button>
+      <span style="color:#9fb3c8">点动 v=<input id="v" value="0.3"> t=<input id="t" value="4">s</span>
+      <button onclick="jog(1)">前进</button>
+      <button onclick="jog(-1)">后退</button>
+      <button onclick="jog(0)">停车</button>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>自定义轨迹（自由坐标 waypoints）</h2>
+      <div class="row">
+        <select id="wpPreset" style="background:#14181f;color:#dfe6ee;border:1px solid #3d5375;border-radius:5px;padding:5px;font-size:13px">
+          <option value='[{"x":4,"y":0.5},{"x":-4,"y":0.5},{"x":-4,"y":-0.5},{"x":4,"y":-0.5}]'>① 中央走廊环线（最保险）</option>
+          <option value='[{"x":4,"y":1.1},{"x":-4,"y":1.1}]'>② 北排贴近巡线（抓拍近）</option>
+          <option value='[{"x":5,"y":0.5},{"x":-5,"y":0.5},{"x":-5,"y":-0.5},{"x":5,"y":-0.5}]'>③ 全场大环（两端掉头）</option>
+          <option value='[{"x":0,"y":0}]'>④ 回原点复位</option>
+          <option value='custom'>⑤ 自定义 JSON（粘贴）</option>
+        </select>
+        <label style="font-size:13px"><input type="checkbox" id="wpLoop"> 循环（直到取消）</label>
+        <button onclick="customTask()">下发轨迹</button>
+      </div>
+      <textarea id="wpjson" style="width:100%;height:74px;background:#14181f;color:#dfe6ee;border:1px solid #3d5375;border-radius:5px;font:12px Consolas,monospace">[{"x":4,"y":0.5},{"x":-4,"y":0.5},{"x":-4,"y":-0.5},{"x":4,"y":-0.5}]</textarea>
+      <div class="row">
+        <span style="color:#9fb3c8">一次只粘贴一个 JSON 数组；x∈[-5.5,5.5] y∈[-3.5,3.5]；可选 yaw/dwell</span>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>异常注入（联动平台告警）</h2>
+      <button class="warn" onclick="inject('thermal','P05',20)">P05 过热 88°C/20s</button>
+      <button class="warn" onclick="inject('smoke','P06',15)">P06 烟感/15s</button>
+      <button class="warn" onclick="inject('meter','P07',10)">P07 表计异常</button>
+      <button class="warn" onclick="inject('intrusion','P03',5)">P03 人员闯入</button>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>调试 · 停障 / 场景 / 控制（仿真专用）</h2>
+      <div class="row">
+        <button class="warn" onclick="stopDemo()">停障演示（前方0.8m放柱，10s后自动清）</button>
+        <button onclick="dbg({action:'clear_obstacles'})">清除全部调试障碍</button>
+        <button class="warn" onclick="estop()">紧急停止</button>
+        <button class="warn" onclick="rescue()">一键救援</button>
+        <button onclick="dbg({action:'gui_stop'})">关闭 Gazebo GUI（省CPU）</button>
+      </div>
+      <div class="row">
+        <select id="obModel" style="background:#14181f;color:#dfe6ee;border:1px solid #3d5375;border-radius:5px;padding:5px">
+          <option value="pillar">柱子 Pillar</option>
+          <option value="crate_box">纸箱 Crate</option>
+          <option value="barrel">油桶 Barrel</option>
+          <option value="pallet_low">矮托盘 Pallet</option>
+        </select>
+        <span>车前方</span><input id="obAhead" value="1.2">m
+        <button onclick="spawnAhead()">放障碍</button>
+        <span>名称</span><input id="obName" value="dbg_pillar_1" style="width:110px">
+        <button onclick="removeOb()">删指定</button>
+      </div>
+      <div class="row">
+        <span>瞬移 x=</span><input id="tpX" value="0">
+        <span>y=</span><input id="tpY" value="0">
+        <span>yaw=</span><input id="tpYaw" value="0">
+        <button onclick="teleport()">瞬移</button>
+        <button onclick="dbg({action:'teleport', x:0, y:0, yaw:0})">回原点</button>
+      </div>
+      <div class="row">
+        <span>行驶速度</span><input id="spd" value="0.3">m/s
+        <button onclick="setSpeed()">应用速度</button>
+        <button onclick="dbg({action:'reset_params'})">恢复默认参数</button>
+      </div>
+      <div class="row" style="font:12px Consolas,monospace; gap:18px">
+        <span id="odomPose">odom: -</span>
+        <span id="truthPose">truth: -</span>
+        <span id="frameDelta">Δ: -</span>
+      </div>
+      <div class="row"><span style="color:#9fb3c8;font-size:12px">调试通道 /sim/debug 仅仿真生效；任务中瞬移不丢任务（位姿=世界真值）；速度等参数重启后复位；放障按「障碍出现时车的位置」算安全距离，车速快会自动外推或拒绝（force 可强制）；出事故点「一键救援」= 清障碍+回原点+清动量；Δ=odom与真值坐标差（真机上这是里程计漂移表）</span></div>
+    </div>
+  </div>
+</main>
+<script>
+const API = location.origin + '/api/v1';
+function el(id) { return document.getElementById(id); }
+function log(kind, text) {
+  const d = document.createElement('div');
+  d.className = kind || 'info';
+  d.textContent = new Date().toLocaleTimeString('zh-CN', {hour12: false}) + '  ' + text;
+  const box = el('log');
+  box.prepend(d);
+  while (box.children.length > 200) box.removeChild(box.lastChild);
+}
+async function post(path, body) {
+  const r = await fetch(API + path, {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                     body: JSON.stringify(body)});
+  log('info', path + ' → ' + r.status);
+  return r;
+}
+function task(p) { return post('/tasks', p === 'full' ? {route: 'full'} : {points: p}); }
+el('wpPreset').onchange = () => {
+  const v = el('wpPreset').value;
+  if (v !== 'custom') el('wpjson').value = v;
+};
+function parseWaypoints(text) {
+  const t = String(text || '').trim();
+  try { return JSON.parse(t); } catch (e) { /* fall through to tolerant mode */ }
+  // Tolerant mode: several JSON arrays pasted at once -> keep the FIRST one.
+  const cut = t.indexOf(']');
+  if (cut >= 0) {
+    const first = t.slice(0, cut + 1);
+    try {
+      const arr = JSON.parse(first);
+      log('warn', '检测到粘贴了多个 JSON 块，已使用第 1 个轨迹；其余请分次下发');
+      return arr;
+    } catch (e2) { /* genuine syntax error */ }
+  }
+  throw new Error('JSON 格式错误（一次只能粘贴一个数组）');
+}
+function customTask() {
+  let wps;
+  try { wps = parseWaypoints(el('wpjson').value); }
+  catch (e) { log('crit', '轨迹 JSON 解析失败: ' + e.message); return; }
+  return post('/tasks', {waypoints: wps, loop: el('wpLoop').checked});
+}
+async function cancel() {
+  const r = await fetch(API + '/tasks');
+  const list = await r.json();
+  for (const t of (list.tasks || [])) {
+    if (t.status === 'running' || t.status === 'pending') {
+      await fetch(API + '/tasks/' + t.task_id, {method: 'DELETE'});
+      log('warn', 'cancel ' + t.task_id);
+    }
+  }
+}
+function jog(dir) {
+  const v = dir === 0 ? 0 : dir * parseFloat(el('v').value || '0.3');
+  const t = dir === 0 ? 0.05 : parseFloat(el('t').value || '4');
+  return post('/robot/cmd', {action: 'jog', jog: {linear: v, angular: 0, duration: t}});
+}
+function inject(type, point, duration) {
+  return post('/sim/inject', {type: type, point: point,
+                              params: type === 'thermal' ? {temp: 88} : {}, duration: duration});
+}
+function dbg(body) { return post('/debug', body); }
+function stopDemo() {
+  dbg({action: 'spawn_obstacle', model: 'pillar', ahead: 0.8}).then(r => {
+    if (r.ok) {
+      log('warn', '障碍柱将放在车前方 0.8m（车速快时按车速自动外推到安全落点，见事件流）——观察 0.25m 停障；10s 后自动清除');
+      setTimeout(() => dbg({action: 'clear_obstacles'}), 10000);
+    }
+  });
+}
+function spawnAhead() {
+  dbg({action: 'spawn_obstacle', model: el('obModel').value,
+       ahead: parseFloat(el('obAhead').value || '1.2')});
+  log('info', '放障请求已发送：系统按当前车速计算安全落点，自动外推或被拒时看事件流提示');
+}
+function removeOb() { dbg({action: 'remove_obstacle', name: el('obName').value.trim()}); }
+function teleport() {
+  dbg({action: 'teleport', x: parseFloat(el('tpX').value || '0'),
+       y: parseFloat(el('tpY').value || '0'), yaw: parseFloat(el('tpYaw').value || '0')});
+}
+function setSpeed() {
+  dbg({action: 'set_params', linear_speed: parseFloat(el('spd').value || '0.3')});
+}
+function estop() {
+  dbg({action: 'estop'});
+  log('crit', '紧急停止已下发（取消任务 + 清零速度 + 清除点动）');
+}
+function rescue() {
+  dbg({action: 'rescue'});
+  log('warn', '一键救援：清除调试障碍 + 复位回原点 + 清零动量（任务中安全，控制器按世界真值继续）');
+}
+function openGazebo() {
+  dbg({action: 'gui_start'});
+  log('warn', 'Gazebo GUI 按需启动中：noVNC 画面约 10-15s 后出现；无人观看 5 分钟自动关闭（平时不烧CPU）');
+  setTimeout(() => window.open('http://' + location.hostname + ':6080/vnc.html?autoconnect=true&resize=scale', 'gazebo'), 3000);
+}
+function snap(cam) {
+  const img = el(cam === 'visible' ? 'snapVisible' : 'snapThermal');
+  img.src = API + '/snapshot?cam=' + cam + '&ts=' + Date.now();
+}
+async function playVideo() {
+  try {
+    const pc = new RTCPeerConnection();
+    pc.addTransceiver('video', {direction: 'recvonly'});
+    pc.addTransceiver('audio', {direction: 'recvonly'});
+    pc.ontrack = e => { el('video').srcObject = e.streams[0]; };
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    const whep = 'http://' + location.hostname + ':8889/cam_visible/whep';
+    const r = await fetch(whep, {method: 'POST', headers: {'Content-Type': 'application/sdp'},
+                                 body: pc.localDescription.sdp});
+    if (!r.ok) { log('warn', 'WHEP ' + r.status); return; }
+    await pc.setRemoteDescription({type: 'answer', sdp: await r.text()});
+    log('ok', 'WebRTC connected: ' + whep);
+  } catch (err) {
+    log('crit', 'WebRTC failed: ' + err);
+  }
+}
+function connectWs() {
+  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/telemetry');
+  ws.onopen = () => { el('wsstat').textContent = 'WS: 已连接'; el('wsstat').className = 'stat ok'; };
+  ws.onclose = () => { el('wsstat').textContent = 'WS: 断开(2s重连)'; el('wsstat').className = 'stat crit';
+                       setTimeout(connectWs, 2000); };
+  ws.onmessage = ev => {
+    const d = JSON.parse(ev.data);
+    if (d.kind === 'status') {
+      const s = d.data;
+      el('state').textContent = 'state: ' + s.state;
+      el('battery').textContent = 'battery: ' + (s.battery || 0).toFixed(1) + '%';
+      el('pose').textContent = 'pose: ' + (s.pose ? s.pose.x.toFixed(2) + ', ' + s.pose.y.toFixed(2) : '-');
+      const fm = s.front_min;
+      el('front').textContent = '前方: ' + (fm != null ? fm.toFixed(2) + 'm' : 'n/a');
+      el('front').className = 'stat ' + (fm != null && fm < 0.3 ? 'crit' : 'ok');
+      const h = s.hold || 'none';
+      el('hold').textContent = '停障: ' + h;
+      el('hold').className = 'stat ' + (h === 'none' ? 'ok' : 'crit');
+      const od = s.pose_odom, tr = s.pose_truth;
+      el('odomPose').textContent = od ? 'odom: ' + od.x.toFixed(2) + ', ' + od.y.toFixed(2) : 'odom: -';
+      el('truthPose').textContent = tr ? 'truth: ' + tr.x.toFixed(2) + ', ' + tr.y.toFixed(2) : 'truth: -';
+      el('frameDelta').textContent = (od && tr)
+        ? 'Δ: ' + Math.hypot(od.x - tr.x, od.y - tr.y).toFixed(3) + 'm' : 'Δ: -';
+      log('info', 'status ' + s.state + (h !== 'none' ? ' [HOLD:' + h + ']' : '')
+          + ' @ ' + (s.current_point || '-'));
+    } else if (d.kind === 'event') {
+      const e = d.data;
+      log(e.level === 'critical' ? 'crit' : e.level === 'warn' ? 'warn' : 'ok',
+          'EVENT ' + e.type + ' ' + e.level + ' ' + (e.point || '') + ' ' + (e.detail || ''));
+    } else if (d.kind === 'env') {
+      const v = d.data;
+      log('info', 'env ' + v.point + ' ' + v.temp + '°C ' + v.humidity + '%');
+    } else if (d.kind === 'progress' || d.kind === 'task') {
+      const t = d.data;
+      log('ok', 'progress ' + t.task_id + ' ' + t.state + ' ' + t.progress + '% @ ' + (t.current_point || '-'));
+    }
+  };
+}
+el('btnPlay').onclick = playVideo;
+connectWs();
+playVideo();
+snap('visible'); snap('thermal');
+setInterval(() => { snap('visible'); }, 1000);
+setInterval(() => { snap('thermal'); }, 3000);
+</script>
+</body>
+</html>

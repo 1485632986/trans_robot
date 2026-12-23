@@ -1,0 +1,679 @@
+<?xml version="1.0" ?>
+<!-- =====================================================================
+  datacenter.world - inspection robot simulation environment (Gazebo 11)
+
+  Room layout (matches docs/design.md and the shared technical spec):
+    - Room 12 m x 8 m: x in [-6, 6], y in [-4, 4]; wall thickness 0.2 m,
+      wall height 3 m; origin = center of the room on the floor.
+    - 10 server racks, 1.2 m (x) x 0.8 m (y) x 2.2 m (z):
+        north row (y = +2, front faces -y): x in {-4, -2, 0, 2, 4}
+        south row (y = -2, front faces +y): x in {-4, -2, 0, 2, 4}
+      every rack front carries a meter panel box 0.3 x 0.05 x 0.4 m at
+      1.5 m height (light panel on dark grey cabinet body).
+  - East wall has a decorative door opening (1.2 m wide, 2.2 m high,
+    lintel above) at y in [-0.6, 0.6].
+    - Lighting: directional sun + scene ambient. The only ROS plugin in
+      the world itself is gazebo_ros_state (ground-truth entity state
+      services used by the controller tests); robot spawn and sensor
+      plugins are done by sim_core.launch.py / the robot model.
+  ===================================================================== -->
+<sdf version="1.6">
+  <world name="datacenter">
+
+    <!-- Physics: real-time operation for the differential-drive robot -->
+    <physics name="default_physics" type="ode">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>1000</real_time_update_rate>
+    </physics>
+
+    <!-- gazebo_ros_state: /gazebo/set_entity_state + /get_entity_state
+         services (world ground truth; also enables scripted teleport
+         tests). Robot teleports are picked up instantly by the diff-drive
+         world odometry, so this is test tooling, not a workaround. -->
+    <plugin name="gazebo_ros_state" filename="libgazebo_ros_state.so">
+      <ros>
+        <namespace>/gazebo</namespace>
+      </ros>
+    </plugin>
+
+    <!-- Ambient light + background -->
+    <scene>
+      <ambient>0.45 0.45 0.5 1</ambient>
+      <background>0.6 0.6 0.65 1</background>
+      <shadows>true</shadows>
+    </scene>
+
+    <!-- Directional sun light -->
+    <light name="sun" type="directional" cast_shadows="true">
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.3 0.4 -0.9</direction>
+      <attenuation>
+        <range>100</range>
+      </attenuation>
+    </light>
+
+    <!-- ======================= Floor (12 x 8 m) ======================= -->
+    <model name="floor">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>12 8</size>
+            </plane>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>1.0</mu>
+                <mu2>1.0</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>12 8</size>
+            </plane>
+          </geometry>
+          <material>
+            <ambient>0.35 0.35 0.38 1</ambient>
+            <diffuse>0.4 0.4 0.44 1</diffuse>
+            <specular>0.1 0.1 0.1 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ============================ Walls ============================= -->
+    <!-- North wall (y = +4), spans the full 12.4 m to close the corners -->
+    <model name="wall_north">
+      <static>true</static>
+      <pose>0 4.1 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>12.4 0.2 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>12.4 0.2 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.6 0.62 0.66 1</ambient>
+            <diffuse>0.75 0.76 0.8 1</diffuse>
+            <specular>0.2 0.2 0.2 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- South wall (y = -4) -->
+    <model name="wall_south">
+      <static>true</static>
+      <pose>0 -4.1 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>12.4 0.2 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>12.4 0.2 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.6 0.62 0.66 1</ambient>
+            <diffuse>0.75 0.76 0.8 1</diffuse>
+            <specular>0.2 0.2 0.2 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- West wall (x = -6) -->
+    <model name="wall_west">
+      <static>true</static>
+      <pose>-6.1 0 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.2 8 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.2 8 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.6 0.62 0.66 1</ambient>
+            <diffuse>0.75 0.76 0.8 1</diffuse>
+            <specular>0.2 0.2 0.2 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- East wall (x = +6) with a decorative door opening:
+         opening 1.2 m wide (y in [-0.6, 0.6]) x 2.2 m high,
+         wall continues above it as a lintel (z in [2.2, 3.0]). -->
+    <model name="wall_east_south">
+      <static>true</static>
+      <pose>6.1 -2.3 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.2 3.4 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.2 3.4 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.6 0.62 0.66 1</ambient>
+            <diffuse>0.75 0.76 0.8 1</diffuse>
+            <specular>0.2 0.2 0.2 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="wall_east_north">
+      <static>true</static>
+      <pose>6.1 2.3 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.2 3.4 3</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.2 3.4 3</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.6 0.62 0.66 1</ambient>
+            <diffuse>0.75 0.76 0.8 1</diffuse>
+            <specular>0.2 0.2 0.2 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="wall_east_lintel">
+      <static>true</static>
+      <pose>6.1 0 2.6 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.2 1.2 0.8</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.2 1.2 0.8</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.6 0.62 0.66 1</ambient>
+            <diffuse>0.75 0.76 0.8 1</diffuse>
+            <specular>0.2 0.2 0.2 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ==================== Server racks (10 units) =================== -->
+    <!-- Body: dark grey box 1.2 x 0.8 x 2.2 m (center at z = 1.1).
+         Meter panel: light box 0.3 x 0.05 x 0.4 m on the front face at
+         z = 1.5 (visual only, 5 cm proud of the cabinet face). -->
+    <model name="rack_n1">
+      <static>true</static>
+      <pose>-4 2 0 0 0 0</pose>
+      <link name="link">
+        <collision name="body_collision">
+          <pose>0 0 1.1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.2 0.8 2.2</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="body_visual">
+          <pose>0 0 1.1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.2 0.8 2.2</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.12 0.12 0.14 1</ambient>
+            <diffuse>0.2 0.2 0.23 1</diffuse>
+            <specular>0.3 0.3 0.3 1</specular>
+          </material>
+        </visual>
+        <visual name="panel_visual">
+          <pose>0 -0.425 1.5 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.3 0.05 0.4</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.7 0.72 0.75 1</ambient>
+            <diffuse>0.85 0.87 0.9 1</diffuse>
+            <specular>0.4 0.4 0.4 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="rack_n2">
+      <static>true</static>
+      <pose>-2 2 0 0 0 0</pose>
+      <link name="link">
+        <collision name="body_collision">
+          <pose>0 0 1.1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.2 0.8 2.2</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="body_visual">
+          <pose>0 0 1.1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.2 0.8 2.2</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.12 0.12 0.14 1</ambient>
+            <diffuse>0.2 0.2 0.23 1</diffuse>
+            <specular>0.3 0.3 0.3 1</specular>
+          </material>
+        </visual>
+        <visual name="panel_visual">
+          <pose>0 -0.425 1.5 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.3 0.05 0.4</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.7 0.72 0.75 1</ambient>
+            <diffuse>0.85 0.87 0.9 1</diffuse>
+            <specular>0.4 0.4 0.4 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="rack_n3">
+      <static>true</static>
+      <pose>0 2 0 0 0 0</pose>
+      <link name="link">
+        <collision name="body_collision">
+          <pose>0 0 1.1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.2 0.8 2.2</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="body_visual">
+          <pose>0 0 1.1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.2 0.8 2.2</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.12 0.12 0.14 1</ambient>
+            <diffuse>0.2 0.2 0.23 1</diffuse>
+            <specular>0.3 0.3 0.3 1</specular>
+          </material>
+        </visual>
+        <visual name="panel_visual">
+          <pose>0 -0.425 1.5 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.3 0.05 0.4</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.7 0.72 0.75 1</ambient>
+            <diffuse>0.85 0.87 0.9 1</diffuse>
+            <specular>0.4 0.4 0.4 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="rack_n4">
+      <static>true</static>
+      <pose>2 2 0 0 0 0</pose>
+      <link name="link">
+        <collision name="body_collision">
+          <pose>0 0 1.1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.2 0.8 2.2</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="body_visual">
+          <pose>0 0 1.1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.2 0.8 2.2</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.12 0.12 0.14 1</ambient>
+            <diffuse>0.2 0.2 0.23 1</diffuse>
+            <specular>0.3 0.3 0.3 1</specular>
+          </material>
+        </visual>
+        <visual name="panel_visual">
+          <pose>0 -0.425 1.5 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.3 0.05 0.4</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.7 0.72 0.75 1</ambient>
+            <diffuse>0.85 0.87 0.9 1</diffuse>
+            <specular>0.4 0.4 0.4 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="rack_n5">
+      <static>true</static>
+      <pose>4 2 0 0 0 0</pose>
+      <link name="link">
+        <collision name="body_collision">
+          <pose>0 0 1.1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.2 0.8 2.2</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="body_visual">
+          <pose>0 0 1.1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.2 0.8 2.2</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.12 0.12 0.14 1</ambient>
+            <diffuse>0.2 0.2 0.23 1</diffuse>
+            <specular>0.3 0.3 0.3 1</specular>
+          </material>
+        </visual>
+        <visual name="panel_visual">
+          <pose>0 -0.425 1.5 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.3 0.05 0.4</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.7 0.72 0.75 1</ambient>
+            <diffuse>0.85 0.87 0.9 1</diffuse>
+            <specular>0.4 0.4 0.4 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="rack_s1">
+      <static>true</static>
+      <pose>-4 -2 0 0 0 0</pose>
+      <link name="link">
+        <collision name="body_collision">
+          <pose>0 0 1.1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.2 0.8 2.2</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="body_visual">
+          <pose>0 0 1.1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.2 0.8 2.2</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.12 0.12 0.14 1</ambient>
+            <diffuse>0.2 0.2 0.23 1</diffuse>
+            <specular>0.3 0.3 0.3 1</specular>
+          </material>
+        </visual>
+        <visual name="panel_visual">
+          <pose>0 0.425 1.5 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.3 0.05 0.4</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.7 0.72 0.75 1</ambient>
+            <diffuse>0.85 0.87 0.9 1</diffuse>
+            <specular>0.4 0.4 0.4 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="rack_s2">
+      <static>true</static>
+      <pose>-2 -2 0 0 0 0</pose>
+      <link name="link">
+        <collision name="body_collision">
+          <pose>0 0 1.1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.2 0.8 2.2</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="body_visual">
+          <pose>0 0 1.1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.2 0.8 2.2</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.12 0.12 0.14 1</ambient>
+            <diffuse>0.2 0.2 0.23 1</diffuse>
+            <specular>0.3 0.3 0.3 1</specular>
+          </material>
+        </visual>
+        <visual name="panel_visual">
+          <pose>0 0.425 1.5 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.3 0.05 0.4</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.7 0.72 0.75 1</ambient>
+            <diffuse>0.85 0.87 0.9 1</diffuse>
+            <specular>0.4 0.4 0.4 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="rack_s3">
+      <static>true</static>
+      <pose>0 -2 0 0 0 0</pose>
+      <link name="link">
+        <collision name="body_collision">
+          <pose>0 0 1.1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.2 0.8 2.2</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="body_visual">
+          <pose>0 0 1.1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.2 0.8 2.2</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.12 0.12 0.14 1</ambient>
+            <diffuse>0.2 0.2 0.23 1</diffuse>
+            <specular>0.3 0.3 0.3 1</specular>
+          </material>
+        </visual>
+        <visual name="panel_visual">
+          <pose>0 0.425 1.5 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.3 0.05 0.4</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.7 0.72 0.75 1</ambient>
+            <diffuse>0.85 0.87 0.9 1</diffuse>
+            <specular>0.4 0.4 0.4 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="rack_s4">
+      <static>true</static>
+      <pose>2 -2 0 0 0 0</pose>
+      <link name="link">
+        <collision name="body_collision">
+          <pose>0 0 1.1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.2 0.8 2.2</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="body_visual">
+          <pose>0 0 1.1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.2 0.8 2.2</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.12 0.12 0.14 1</ambient>
+            <diffuse>0.2 0.2 0.23 1</diffuse>
+            <specular>0.3 0.3 0.3 1</specular>
+          </material>
+        </visual>
+        <visual name="panel_visual">
+          <pose>0 0.425 1.5 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.3 0.05 0.4</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.7 0.72 0.75 1</ambient>
+            <diffuse>0.85 0.87 0.9 1</diffuse>
+            <specular>0.4 0.4 0.4 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="rack_s5">
+      <static>true</static>
+      <pose>4 -2 0 0 0 0</pose>
+      <link name="link">
+        <collision name="body_collision">
+          <pose>0 0 1.1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.2 0.8 2.2</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="body_visual">
+          <pose>0 0 1.1 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>1.2 0.8 2.2</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.12 0.12 0.14 1</ambient>
+            <diffuse>0.2 0.2 0.23 1</diffuse>
+            <specular>0.3 0.3 0.3 1</specular>
+          </material>
+        </visual>
+        <visual name="panel_visual">
+          <pose>0 0.425 1.5 0 0 0</pose>
+          <geometry>
+            <box>
+              <size>0.3 0.05 0.4</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.7 0.72 0.75 1</ambient>
+            <diffuse>0.85 0.87 0.9 1</diffuse>
+            <specular>0.4 0.4 0.4 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+  <!-- Initial GUI camera: overhead view of the room (racks + corridor)
+       so the noVNC Gazebo GUI opens on the scene instead of the sky. -->
+  <gui>
+    <camera name="user_camera">
+      <pose>0 -12 12 0 0.8 1.5708</pose>
+    </camera>
+  </gui>
+  </world>
+</sdf>

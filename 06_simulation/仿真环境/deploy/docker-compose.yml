@@ -1,0 +1,103 @@
+# 巡检机器人仿真环境 · Docker Compose 栈 v0.1
+# 部署位置：/opt/inspection-sim/deploy/ · 由 deploy/deploy.ps1 驱动
+# 端口规划见 docs/design.md §4（避开宿主 22/555/10007/631；REST 与 WS 共用 8000）
+
+services:
+  mqtt:
+    image: eclipse-mosquitto:2
+    container_name: dc-mqtt
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 1883 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mqtt-data:/mosquitto/data
+    networks: [simnet]
+
+  media:
+    image: bluenviron/mediamtx:1.11.3
+    container_name: dc-media
+    restart: unless-stopped
+    ports:
+      - "8554:8554"   # RTSP
+      - "8889:8889"   # WebRTC (WHEP)
+      - "8888:8888"   # HLS
+    volumes:
+      - ./mediamtx/mediamtx.yml:/mediamtx.yml:ro
+    networks: [simnet]
+
+  sim-core:
+    build:
+      context: ..
+      dockerfile: deploy/sim-core/Dockerfile
+      args:
+        USE_CN_MIRROR: "1"
+    image: inspection-sim/sim-core:0.1
+    container_name: dc-sim-core
+    restart: unless-stopped
+    ports:
+      - "6080:6080"   # noVNC：Gazebo 原生 GUI（gzclient）浏览器入口
+    # 依赖 deploy/server/setup.sh 完成 nvidia runtime 注册（幂等）
+    # 未注册时在 .env/环境将 USE_SOFTWARE_RENDER=1 退回软渲染
+    runtime: nvidia
+    working_dir: /ros_ws
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f gzserver >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 150s
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: graphics,utility,compute
+      ROS_DOMAIN_ID: "42"
+      MQTT_HOST: mqtt
+      MEDIA_HOST: media
+      USE_SOFTWARE_RENDER: "0"
+    volumes:
+      - ../sim:/ros_ws/sim
+      - sim-data:/ros_ws/snapshots
+    networks: [simnet]
+    depends_on: [mqtt, media]
+
+  gateway:
+    build:
+      context: ..
+      dockerfile: deploy/gateway/Dockerfile
+      args:
+        USE_CN_MIRROR: "1"
+    image: inspection-sim/gateway:0.1
+    container_name: dc-gateway
+    restart: unless-stopped
+    ports:
+      - "8000:8000"   # REST + WS（WS 路径 /ws/telemetry）
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c 'import urllib.request as u,sys; sys.exit(0 if u.urlopen(\"http://127.0.0.1:8000/api/v1/health\",timeout=3).status==200 else 1)'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    environment:
+      MQTT_HOST: mqtt
+      SNAP_DIR: /data/snapshots
+      SCENE_FILE: /app/config/scene.yaml
+    volumes:
+      - ../gateway:/app
+      - ../sim/src/sim_core/config:/app/config:ro
+      - sim-data:/data/snapshots:ro
+    networks: [simnet]
+    depends_on: [mqtt, media]
+
+volumes:
+  mqtt-data:
+  sim-data:
+
+networks:
+  simnet:
+    driver: bridge

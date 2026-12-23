@@ -1,0 +1,108 @@
+name: inspection-sim-workflows
+version: "1.0"
+updated: 2026-12-22
+description: 巡检机器人 Gazebo 仿真环境的结构化工作流（部署/日常调试/场景持久化/测试/注入/排障/熟悉）
+owner: lead
+references:
+  project: project.md
+  rules: rules.md
+  tests: testspec.md
+  status: status.md
+
+workflows:
+  - id: first-deploy
+    name: 首次部署（全新环境）
+    trigger: 服务器重装/迁移时
+    preconditions:
+      - 本机装有 PuTTY（plink/pscp），agent.md 凭据有效
+      - 服务器可达且 Docker ≥24 运行中
+    steps:
+      - cmd: pwsh -File deploy\\deploy.ps1
+        note: 一键上传+setup.sh+compose 构建（首次约 5-15 分钟，镜像走 TUNA/docker.1panel.live）
+      - cmd: plink root@192.168.3.189 "bash /opt/inspection-sim/deploy/server/setup.sh"
+        note: 幂等（compose 组件/registry 源/nvidia runtime 注册）
+      - cmd: plink root@192.168.3.189 "cd /opt/inspection-sim/deploy && docker compose -p inspection-sim up -d --build"
+    verification:
+      - curl http://192.168.3.189:8000/api/v1/health → {"status":"ok","mqtt":true}
+      - docker ps → 4 容器 healthy/Up
+    rollback: docker compose -p inspection-sim down（数据卷保留）
+
+  - id: daily-debug
+    name: 日常调试循环（推荐入口）
+    trigger: 每次开始调试
+    steps:
+      - open: http://192.168.3.189:8000/console      # 调试台：视频/遥测/任务/注入
+      - open: http://192.168.3.189:6080/vnc.html?autoconnect=true&resize=scale   # Gazebo 原生 GUI
+      - action: 调试台点「全路线 10 点」→ 对照 GUI 物理行走与视频流
+      - action: GUI Insert 面板插入障碍物/拖模型，观察机器人反应与告警
+      - action: 注入按钮触发异常 → 事件流看告警（规则见 rules.md B 组）
+    verification:
+      - WS 事件流出现 progress 与 event
+      - GUI 内 Sim Time 前进、RTF≈1.0
+    reset:
+      - cmd: docker compose -p inspection-sim restart sim-core
+        note: 场景与机器人复位（GUI 内改动清零，见 rules.md B7）
+
+  - id: scene-persistent-change
+    name: 场景/机柜/巡检点持久化变更
+    trigger: 需要永久增加障碍物/机柜/点位时
+    steps:
+      - edit: sim/world/datacenter.world（结构）或 sim/src/sim_core/config/scene.yaml（点位/参数）
+      - cmd: pscp 上传对应文件到 /opt/inspection-sim/ 相同路径
+      - cmd: plink root@192.168.3.189 "docker compose -p inspection-sim restart sim-core"
+    constraints:
+      - 遵守 rules.md B1（勿改出生点）/ B8（sim 时钟约定）
+      - 坐标系与 scene.yaml 必须一致（点位=world 坐标）
+      - 改动登记 status.md 决策记录
+    verification:
+      - GUI 目视新布局；发一个任务确认导航仍 done/100
+
+  - id: code-hot-update
+    name: 仿真代码热更新（sim_core 节点）
+    steps:
+      - edit: sim/src/sim_core/sim_core/*.py（本地）
+      - cmd: pscp 上传到 /opt/inspection-sim/sim/src/sim_core/sim_core/
+      - cmd: docker compose -p inspection-sim restart sim-core    # entrypoint 自动 colcon build
+    verification:
+      - docker logs dc-sim-core --tail 30（colcon Finished + 节点 ready 日志）
+
+  - id: test-execution
+    name: 验收测试执行
+    trigger: 里程碑验收 / 回归
+    steps:
+      - ref: testspec.md 对应分组（FT/IC/ST/GT/PT）
+      - cmd: bash /opt/inspection-sim/deploy/server/demo.sh        # 6 步快速冒烟
+      - cmd: bash /opt/inspection-sim/deploy/server/soak.sh        # 3×全路线浸泡
+      - cmd: 逐条执行 probe*.sh 或按 testspec 手工步骤
+    acceptance:
+      - FT 组全绿 + IC 抽测 ≥5 端点一致 + ST 浸泡零重启
+      - 结果登记 docs/uat-report.md
+
+  - id: inject-anomaly
+    name: 异常注入（告警联动测试）
+    entry: POST /api/v1/sim/inject
+    types:
+      - {type: thermal,    params: "{temp: 88}",        effect: 该点温度 75-95°C，事件 critical/warn，到时恢复}
+      - {type: smoke,      point_required: true,        effect: smoke=true + warn 事件，到时复位}
+      - {type: meter,      point_required: true,        effect: 表计读数异常 warn 事件}
+      - {type: intrusion,  point_required: true,        effect: critical 事件}
+      - {type: comm_loss,  point: null,                 effect: MQTT 静默 duration 秒（入站仍转发，见 uat-report §4.1）}
+
+  - id: troubleshooting
+    name: 故障排查（症状 → 命令）
+    mappings:
+      - symptom: 相机无帧 / Can't open display
+        check: docker logs dc-sim-core | grep -E "RenderEngine|camera_plugin"
+        fix: 确认 Xvfb 清锁逻辑生效；勿动 B 组规则
+      - symptom: noVNC 打不开 / 5900 无监听
+        check: docker exec dc-sim-core ps aux | grep x11vnc
+        fix: 确认由 ros2 launch 监督（rules.md B5/B6）
+      - symptom: 机器人乱走/漂移
+        check: docker exec dc-sim-core ros2 topic echo /odom --once
+        fix: 确认 spawn 在原点（B1）、发零速（B3）、重启复位
+      - symptom: 快照 404
+        check: docker exec dc-sim-core ls /ros_ws/snapshots
+        fix: 相机 remap（B4）与网关卷挂载点 /data/snapshots
+      - symptom: 任务无响应
+        check: docker logs dc-sim-core | grep waypoint_controller
+        fix: 是否并发 task_start 被忽略（B9）；取消旧任务再下发

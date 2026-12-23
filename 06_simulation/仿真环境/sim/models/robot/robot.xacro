@@ -1,0 +1,439 @@
+<?xml version="1.0"?>
+<!-- =====================================================================
+  robot.xacro - inspection robot model (URDF/xacro) for Gazebo 11 / ROS 2 Humble
+
+  Conventions (docs/design.md + shared technical spec):
+    - Differential drive base: track width 0.44 m, wheel diameter 0.16 m,
+      2 driven wheels (continuous joints) + 1 rear ball caster (frictionless).
+    - Simplified 2D lidar: 180 beams, 180 deg FOV, 8 m range -> /scan
+    - 2-DOF gimbal: yaw + pitch revolute joints. MVP has NO controller:
+      both joints rest at 0 by design (CG balanced on the joint axes and
+      joint damping/friction hold them in place). Phase 2 attaches a
+      gimbal controller (see sim/models/README.md).
+    - Visible-light camera on the gimbal pitch link, lens ~0.35 m above
+      ground, 640x480 @ 15 fps -> /cam_visible/image_raw (+ camera_info).
+      Thermal imaging is NOT a Gazebo camera (synthesized overhead map
+      produced by another service).
+    - Gazebo plugins: gazebo_ros_diff_drive (cmd_vel/odom, odom TF),
+      gazebo_ros_ray_sensor (/scan), gazebo_ros_camera (/cam_visible/...).
+
+  Frames / TF tree:
+    odom (diff drive, publish_odom_tf=true)
+      └── base_footprint  (ground contact projection, spawn origin)
+            └── base_link  (chassis center, 0.15 m above ground)
+                  ├── left_wheel / right_wheel (continuous)
+                  ├── caster_ball (fixed)
+                  ├── laser_link (fixed, ray sensor plane at z = 0.25 m)
+                  └── gimbal_yaw_link (revolute, axis +z, world z = 0.24 m)
+                        └── gimbal_pitch_link (revolute, axis +y, world z = 0.34 m)
+                              └── camera_link (fixed, lens at world z = 0.35 m)
+                                    └── camera_optical_frame (REP-103 optical)
+  ===================================================================== -->
+<robot name="inspection_robot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ========================== Properties =========================== -->
+  <xacro:property name="wheel_radius" value="0.08"/>     <!-- wheel diameter 0.16 m -->
+  <xacro:property name="wheel_width" value="0.05"/>
+  <xacro:property name="track_width" value="0.44"/>     <!-- distance between wheel centers -->
+  <xacro:property name="wheel_x" value="0.05"/>         <!-- axle slightly forward of chassis center -->
+  <xacro:property name="chassis_length" value="0.50"/>
+  <xacro:property name="chassis_width" value="0.36"/>
+  <xacro:property name="chassis_height" value="0.18"/>
+  <xacro:property name="chassis_clearance" value="0.06"/> <!-- ground to chassis bottom -->
+  <xacro:property name="base_height" value="${chassis_clearance + chassis_height/2}"/> <!-- 0.15 -->
+  <xacro:property name="wheel_axle_z" value="${wheel_radius - base_height}"/>          <!-- -0.07 -->
+  <xacro:property name="caster_radius" value="0.05"/>
+  <xacro:property name="caster_z" value="${caster_radius - base_height}"/>             <!-- -0.10 -->
+  <xacro:property name="laser_x" value="0.20"/>         <!-- front top of chassis -->
+  <xacro:property name="laser_z" value="0.10"/>         <!-- ray plane at world z = 0.25 m -->
+  <xacro:property name="gimbal_yaw_z" value="${chassis_height/2}"/>                    <!-- 0.09, chassis top -->
+  <xacro:property name="gimbal_pitch_z" value="0.10"/>  <!-- rel yaw link, world z = 0.34 m -->
+  <xacro:property name="camera_lens_z" value="0.01"/>   <!-- rel pitch link, world z = 0.35 m -->
+
+  <!-- ============================ Links ============================== -->
+
+  <!-- Ground projection of the robot, spawn/odometry base frame -->
+  <link name="base_footprint"/>
+
+  <!-- Chassis -->
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="${chassis_length} ${chassis_width} ${chassis_height}"/>
+      </geometry>
+      <material name="chassis_grey">
+        <color rgba="0.25 0.26 0.28 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="${chassis_length} ${chassis_width} ${chassis_height}"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="5.0"/>
+      <inertia ixx="0.0675" ixy="0" ixz="0" iyy="0.1177" iyz="0" izz="0.1582"/>
+    </inertial>
+  </link>
+
+  <joint name="base_footprint_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${base_height}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Driven wheels (macro, instantiated left/right) -->
+  <xacro:macro name="drive_wheel" params="side y_offset">
+    <link name="${side}_wheel">
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+        </geometry>
+        <material name="wheel_black">
+          <color rgba="0.05 0.05 0.05 1"/>
+        </material>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+        </geometry>
+      </collision>
+      <inertial>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <mass value="0.5"/>
+        <inertia ixx="0.000904" ixy="0" ixz="0" iyy="0.000904" iyz="0" izz="0.0016"/>
+      </inertial>
+    </link>
+    <!-- rpy -pi/2 about x: cylinder axis (link z) aligned with parent +y.
+         CRITICAL sign (fixed 2026-12-22): with rpy=+pi/2 the child-frame
+         axis (0,0,1) maps to parent -y and the robot drove MIRRORED to
+         cmd_vel (cmd +x moved the body -x) while encoder odometry still
+         integrated the commanded wheel spin — the root cause of all three
+         crash incidents on 2026-12-22. The symmetric scene (racks at
+         +/-x and +/-y, origin-centered loop presets) hid the mirror for
+         the entire MVP test period. -->
+    <joint name="${side}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${side}_wheel"/>
+      <origin xyz="${wheel_x} ${y_offset} ${wheel_axle_z}" rpy="${-pi/2} 0 0"/>
+      <axis xyz="0 0 1"/>
+      <dynamics damping="0.0" friction="0.0"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:drive_wheel side="left" y_offset="${track_width/2}"/>
+  <xacro:drive_wheel side="right" y_offset="${-track_width/2}"/>
+
+  <!-- Rear ball caster (passive, frictionless in Gazebo) -->
+  <link name="caster_ball">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="${caster_radius}"/>
+      </geometry>
+      <material name="caster_black">
+        <color rgba="0.05 0.05 0.05 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="${caster_radius}"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.2"/>
+      <inertia ixx="0.0002" ixy="0" ixz="0" iyy="0.0002" iyz="0" izz="0.0002"/>
+    </inertial>
+  </link>
+
+  <joint name="caster_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="caster_ball"/>
+    <origin xyz="-0.20 0 ${caster_z}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Simplified 2D lidar -->
+  <link name="laser_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.05 0.05 0.04"/>
+      </geometry>
+      <material name="laser_dark">
+        <color rgba="0.2 0.2 0.2 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.05 0.05 0.04"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.1"/>
+      <inertia ixx="3.4e-05" ixy="0" ixz="0" iyy="3.4e-05" iyz="0" izz="4.2e-05"/>
+    </inertial>
+  </link>
+
+  <joint name="laser_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="laser_link"/>
+    <origin xyz="${laser_x} 0 ${laser_z}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ==================== 2-DOF gimbal (no controller in MVP) ======== -->
+  <!-- Yaw stage: pedestal on the chassis top, rotates about +z -->
+  <link name="gimbal_yaw_link">
+    <visual>
+      <origin xyz="0 0 0.05" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.05" length="0.10"/>
+      </geometry>
+      <material name="gimbal_grey">
+        <color rgba="0.4 0.4 0.42 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.05" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.05" length="0.10"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 0.05" rpy="0 0 0"/>
+      <mass value="0.3"/>
+      <inertia ixx="0.0004375" ixy="0" ixz="0" iyy="0.0004375" iyz="0" izz="0.000375"/>
+    </inertial>
+  </link>
+
+  <joint name="gimbal_yaw_joint" type="revolute">
+    <parent link="base_link"/>
+    <child link="gimbal_yaw_link"/>
+    <origin xyz="0 0 ${gimbal_yaw_z}" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.14159" upper="3.14159" effort="5.0" velocity="1.0"/>
+    <!-- Damping/friction keep the joint at rest at 0 in MVP (no controller) -->
+    <dynamics damping="0.5" friction="0.1"/>
+  </joint>
+
+  <!-- Pitch stage: rotates about +y; positive pitch tilts the camera down -->
+  <link name="gimbal_pitch_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.10 0.10 0.04"/>
+      </geometry>
+      <material name="gimbal_grey">
+        <color rgba="0.4 0.4 0.42 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.10 0.10 0.04"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.4"/>
+      <inertia ixx="0.000387" ixy="0" ixz="0" iyy="0.000387" iyz="0" izz="0.000667"/>
+    </inertial>
+  </link>
+
+  <joint name="gimbal_pitch_joint" type="revolute">
+    <parent link="gimbal_yaw_link"/>
+    <child link="gimbal_pitch_link"/>
+    <origin xyz="0 0 ${gimbal_pitch_z}" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.5708" upper="1.5708" effort="5.0" velocity="1.0"/>
+    <dynamics damping="0.5" friction="0.1"/>
+  </joint>
+
+  <!-- Visible-light camera in front of the pitch stage, lens ~0.35 m -->
+  <link name="camera_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.04 0.04 0.04"/>
+      </geometry>
+      <material name="camera_black">
+        <color rgba="0.05 0.05 0.05 1"/>
+      </material>
+    </visual>
+    <visual>
+      <origin xyz="0.025 0 0" rpy="0 ${pi/2} 0"/>
+      <geometry>
+        <cylinder radius="0.015" length="0.02"/>
+      </geometry>
+      <material name="lens_grey">
+        <color rgba="0.15 0.15 0.18 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.04 0.04 0.04"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <!-- CG shifted back onto the pitch joint axis (world x = 0, lens
+           height) so the unactuated pitch joint stays balanced at 0 -->
+      <origin xyz="-0.055 0 0" rpy="0 0 0"/>
+      <mass value="0.05"/>
+      <inertia ixx="1.4e-05" ixy="0" ixz="0" iyy="1.4e-05" iyz="0" izz="1.6e-05"/>
+    </inertial>
+  </link>
+
+  <joint name="camera_joint" type="fixed">
+    <parent link="gimbal_pitch_link"/>
+    <child link="camera_link"/>
+    <origin xyz="0.055 0 ${camera_lens_z}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- REP-103 optical frame: z forward, x right, y down -->
+  <link name="camera_optical_frame"/>
+  <joint name="camera_optical_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_optical_frame"/>
+    <origin xyz="0 0 0" rpy="${-pi/2} 0 ${-pi/2}"/>
+  </joint>
+
+  <!-- ===================== Gazebo appearance ========================= -->
+  <gazebo reference="base_link">
+    <material>Gazebo/DarkGrey</material>
+  </gazebo>
+  <gazebo reference="left_wheel">
+    <material>Gazebo/Black</material>
+    <mu1>1.0</mu1>
+    <mu2>1.0</mu2>
+  </gazebo>
+  <gazebo reference="right_wheel">
+    <material>Gazebo/Black</material>
+    <mu1>1.0</mu1>
+    <mu2>1.0</mu2>
+  </gazebo>
+  <gazebo reference="caster_ball">
+    <material>Gazebo/Black</material>
+    <!-- Frictionless ball so it slides instead of fighting the drive wheels -->
+    <mu1>0.0</mu1>
+    <mu2>0.0</mu2>
+  </gazebo>
+  <gazebo reference="laser_link">
+    <material>Gazebo/Grey</material>
+  </gazebo>
+  <gazebo reference="gimbal_yaw_link">
+    <material>Gazebo/Grey</material>
+  </gazebo>
+  <gazebo reference="gimbal_pitch_link">
+    <material>Gazebo/Grey</material>
+  </gazebo>
+  <gazebo reference="camera_link">
+    <material>Gazebo/Black</material>
+  </gazebo>
+
+  <!-- ======================== Gazebo plugins ========================= -->
+
+  <!-- Differential drive: /cmd_vel in, /odom out, odom -> base_footprint TF -->
+  <gazebo>
+    <plugin name="diff_drive_plugin" filename="libgazebo_ros_diff_drive.so">
+      <ros>
+        <remapping>cmd_vel:=/cmd_vel</remapping>
+        <remapping>odom:=/odom</remapping>
+      </ros>
+      <update_rate>30</update_rate>
+      <left_joint>left_wheel_joint</left_joint>
+      <right_joint>right_wheel_joint</right_joint>
+      <wheel_separation>${track_width}</wheel_separation>
+      <wheel_diameter>${2*wheel_radius}</wheel_diameter>
+      <wheel_torque>10.0</wheel_torque>
+      <wheel_acceleration>1.0</wheel_acceleration>
+      <command_topic>cmd_vel</command_topic>
+      <publish_odom>true</publish_odom>
+      <publish_odom_tf>true</publish_odom_tf>
+      <publish_wheel_tf>false</publish_wheel_tf>
+      <odometry_topic>odom</odometry_topic>
+      <odometry_frame>odom</odometry_frame>
+      <robot_base_frame>base_footprint</robot_base_frame>
+      <!-- No <odometry_source> here: both spawn paths (runtime URDF->SDF
+           and a pre-converted gz sdf -p artifact) fail to load the param
+           (Param.cc:449 "Unable to set value"), so the plugin always runs
+           wheel-encoder odometry. Teleport safety is handled in software:
+           waypoint_controller tracks /gazebo/model_states world ground
+           truth instead of /odom, so GUI teleports are picked up without
+           a sim-core restart. -->
+    </plugin>
+  </gazebo>
+
+  <!-- Simplified 2D lidar: 180 beams, 180 deg FOV, 8 m range -> /scan -->
+  <gazebo reference="laser_link">
+    <sensor type="ray" name="lidar_2d">
+      <update_rate>10</update_rate>
+      <visualize>false</visualize>
+      <ray>
+        <scan>
+          <horizontal>
+            <samples>180</samples>
+            <resolution>1</resolution>
+            <min_angle>-1.5708</min_angle>
+            <max_angle>1.5708</max_angle>
+          </horizontal>
+        </scan>
+        <range>
+          <min>0.1</min>
+          <max>8.0</max>
+          <resolution>0.01</resolution>
+        </range>
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.01</stddev>
+        </noise>
+      </ray>
+      <plugin name="lidar_plugin" filename="libgazebo_ros_ray_sensor.so">
+        <ros>
+          <remapping>~/out:=/scan</remapping>
+        </ros>
+        <output_type>sensor_msgs/LaserScan</output_type>
+        <frame_name>laser_link</frame_name>
+      </plugin>
+    </sensor>
+  </gazebo>
+
+  <!-- Visible-light camera: 640x480 @ 30 fps -> /cam_visible/image_raw -->
+  <gazebo reference="camera_link">
+    <sensor type="camera" name="front_camera">
+      <update_rate>30</update_rate>
+      <camera>
+        <horizontal_fov>1.229</horizontal_fov>
+        <image>
+          <width>640</width>
+          <height>480</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip>
+          <near>0.05</near>
+          <far>30</far>
+        </clip>
+      </camera>
+      <plugin name="camera_plugin" filename="libgazebo_ros_camera.so">
+        <ros>
+          <!-- Absolute remaps: the plugin's node is named after the sensor
+               ("front_camera"); the ~/ tilde form did not resolve, so use
+               the observed absolute source topics. -->
+          <remapping>/front_camera/image_raw:=/cam_visible/image_raw</remapping>
+          <remapping>/front_camera/camera_info:=/cam_visible/camera_info</remapping>
+        </ros>
+        <frame_name>camera_optical_frame</frame_name>
+      </plugin>
+    </sensor>
+  </gazebo>
+
+</robot>

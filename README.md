@@ -27,7 +27,7 @@
 | `03_firmware/` | ESP-IDF 下位机工程 | 台架、超时和急停 |
 | `04_robot_ws/` | 描述、驱动、导航、启动 ROS 包 | SIL、真机集成 |
 | `05_edge_bridge/` | 视觉与 MQTT 服务边界 | 端到端验收 |
-| `06_simulation/` | 无头世界、启动文件、测试入口 | SIL |
+| `06_simulation/` | 无头世界、启动文件、测试入口；已并入完整仿真栈「仿真环境/」（见 06_simulation/README.md） | SIL |
 | `07_deploy/` | x86_64 仿真、ARM64 机载容器和系统服务 | 部署与恢复 |
 | `08_verification/` | 四阶段检查表与仓库质量门禁 | 评审至现场验收 |
 

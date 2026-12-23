@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<sdf version="1.6">
+  <model name="pallet_low">
+    <pose>0 0 0.075 0 0 0</pose>
+    <link name="link">
+      <inertial>
+        <mass>25.0</mass>
+        <inertia><ixx>3.1</ixx><iyy>5.0</iyy><izz>6.0</izz></inertia>
+      </inertial>
+      <collision name="collision">
+        <geometry><box><size>1.2 0.8 0.15</size></box></geometry>
+      </collision>
+      <visual name="visual">
+        <geometry><box><size>1.2 0.8 0.15</size></box></geometry>
+        <material><ambient>0.55 0.38 0.2 1</ambient><diffuse>0.55 0.38 0.2 1</diffuse></material>
+      </visual>
+    </link>
+  </model>
+</sdf>

@@ -1,0 +1,106 @@
+# scene.yaml — datacenter inspection simulation scene definition.
+# Shared by all sim_core nodes; geometry must stay in sync with the Gazebo
+# world (sim/world/datacenter.world) and the robot model
+# (sim/models/robot/robot.xacro) built from this same layout.
+# Coordinates follow ROS REP-103: meters, x forward, y left, yaw CCW (rad).
+
+robot:
+  id: r1
+  # Spawn pose == odom origin (see launch/sim_core.launch.py note):
+  # diff-drive encoder odometry starts at 0 where the robot spawns, so the
+  # robot must spawn at the world origin for odom == world/scene frame.
+  home: {x: 0.0, y: 0.0, yaw: 0.0}   # world origin, corridor center, facing +x
+  control:
+    linear_speed: 0.3        # straight-line driving speed [m/s]
+    max_angular: 0.8         # |w| cap while driving straight [rad/s]
+    rotate_max_angular: 1.0  # |w| cap while rotating in place [rad/s]
+    arrival_radius: 0.08     # waypoint arrival threshold [m]
+    yaw_tolerance: 0.05      # heading alignment tolerance [rad]
+    dwell_seconds: 2.0       # inspection pause per point [s]
+  battery:
+    start: 100.0             # starting charge [%]
+    drain_per_min: 0.2       # drain rate [%/min]
+
+room:
+  length_x: 12.0             # room footprint [m] (x: -6..6)
+  width_y: 8.0               # (y: -4..4)
+  wall_height: 3.0
+
+racks:
+  size: {x: 1.2, y: 0.8, z: 2.2}   # per-rack footprint/height [m]
+  north_y: 2.0               # north row rack centers (y = +2)
+  south_y: -2.0              # south row rack centers (y = -2)
+  xs: [-4.0, -2.0, 0.0, 2.0, 4.0]  # rack center x per row (P01..P05 / P06..P10)
+
+# Inspection points: 0.3 m in front of each rack row, facing the rack.
+# North row P01..P05 (y = +1.3, yaw = +90 deg), south row P06..P10 (y = -1.3,
+# yaw = -90 deg). The x order follows the rack xs grid.
+points:
+  P01: {x: -4.0, y: 1.3, yaw: 1.5708}
+  P02: {x: -2.0, y: 1.3, yaw: 1.5708}
+  P03: {x: 0.0, y: 1.3, yaw: 1.5708}
+  P04: {x: 2.0, y: 1.3, yaw: 1.5708}
+  P05: {x: 4.0, y: 1.3, yaw: 1.5708}
+  P06: {x: -4.0, y: -1.3, yaw: -1.5708}
+  P07: {x: -2.0, y: -1.3, yaw: -1.5708}
+  P08: {x: 0.0, y: -1.3, yaw: -1.5708}
+  P09: {x: 2.0, y: -1.3, yaw: -1.5708}
+  P10: {x: 4.0, y: -1.3, yaw: -1.5708}
+
+# Simulated environment baselines (env_injector).
+env_baseline:
+  temp_range: [22.0, 28.0]        # deg C, random walk
+  humidity_range: [40.0, 60.0]    # %RH, random walk
+  temp_step: 0.3                  # max change per 2 s tick [deg C]
+  humidity_step: 1.5              # max change per 2 s tick [%RH]
+  publish_period_s: 2.0
+
+# Fault injection defaults (env_injector; inject cmd may override).
+injection_defaults:
+  thermal_temp_range: [75.0, 95.0]
+  thermal_duration_s: 60.0
+  smoke_duration_s: 60.0
+  comm_loss_default_s: 10.0
+
+camera:
+  width: 640                # ffmpeg rawvideo input size (frames are resized)
+  height: 480
+  fps: 30
+  bitrate_kbps: 1200
+  gop: 30
+
+snapshots_dir: /ros_ws/snapshots
+video_rtsp: rtsp://media:8554/cam_visible
+
+mqtt:
+  host_env: MQTT_HOST       # bridge reads the broker host from this env var
+  default_host: mqtt        # docker-compose service name fallback
+  port: 1883
+  qos: 1
+
+topics:
+  mqtt:
+    cmd: pt/robot/r1/cmd
+    inject: pt/sim/inject
+    debug: pt/sim/debug
+    status: pt/robot/r1/status
+    env: pt/robot/r1/env
+    event: pt/robot/r1/event
+    progress_prefix: pt/robot/r1/task   # + /{task_id}/progress
+  ros:
+    cmd: /sim/cmd
+    inject: /sim/inject
+    debug: /sim/debug
+    comm_hold: /sim/comm_hold
+    status: /sim/status
+    env: /sim/env
+    event: /sim/event
+    progress: /sim/progress
+    state: /sim/state
+    snapshot_request: /sim/snapshot_request
+    snapshot_saved: /sim/snapshot_saved
+    cmd_vel: /cmd_vel
+    odom: /odom
+    model_states: /gazebo/model_states
+    camera_image: /cam_visible/image_raw
+    ptz_cmd: /ptz_cmd
