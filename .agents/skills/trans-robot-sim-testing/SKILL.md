@@ -18,7 +18,7 @@ description: >-
   - `curl`：`curl --noproxy '*' ...`
   - Shell / `pip` / `make`：`env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY -u all_proxy -u ALL_PROXY ...`
   - Python `urllib`：`urllib.request.build_opener(urllib.request.ProxyHandler({}))`
-- **远程部署边界**：`192.168.3.189` SSH 凭据按 `06_simulation/仿真环境/rules.md` A5 脱敏，无免密公钥时仅通过 HTTP/WS/MQTT 接口测试；修改 `sim/` 后在本地完成 `py_compile` 与单元测试，并向用户提供 `scp` + `docker compose restart sim-core` 热更新命令。
+- **远程部署边界与热更新**：`192.168.3.189` SSH 凭据按 `06_simulation/仿真环境/rules.md` A5 脱敏，绝不写入仓库文件、日志或提交；无授权凭据时仅通过 HTTP/WS/MQTT 测试。获授权热部署 `sim/src/sim_core/` 补丁时：先备份原文件至 `/tmp/` 并核对远端与本地 `sha256sum` 一致，随后直接执行 `docker restart dc-sim-core`（不要仅依赖 `docker compose restart sim-core`，实测可能未实际重启容器），并通过 `docker logs --since 40s dc-sim-core` 核验 `entrypoint.sh` 自动完成 `colcon build --symlink-install` 与全节点上线。
 
 ## 2. 仿真环境 API 回归与排障（192.168.3.189:8000）
 
@@ -27,7 +27,10 @@ description: >-
    - 下发 `POST /api/v1/debug` `{"action": "reset_params"}` 与 `{"action": "rescue"}`，清除调试台改参残留并使小车复位原点 `(0,0)`；
    - 若测试过 `{"action": "gui_start"}`，结束后务必发送 `{"action": "gui_stop"}`，避免常驻 `gzclient` 占用大量 CPU。
 2. **协议字段与 WS 实时采样注意**：
-   - `GET /api/v1/tasks/{task_id}` 的状态字段为 `status`（如 `pending`/`running`/`done`），兼容读取 `data.get("status") or data.get("state")`；
+   - 存在路由或字段疑问时先查 `GET /openapi.json`；现网已验证契约：
+     - `GET /api/v1/health` 返回 `{"status":"ok","mqtt":true,"tasks":N}`（不含 `sim_online` 字段）；
+     - `POST /api/v1/tasks` 使用 `{"points":["P01",...],"loop":false}`，查询 `GET /api/v1/tasks/{task_id}` 的完成终态为 `status == "done"`（兼容读取 `status or state`）；
+     - 故障注入走 `POST /api/v1/sim/inject`（如 `{"type":"comm_loss","duration":10.0}`，验证 `risk.md R4` 时确认 `dc-sim-core` 日志同时出现 `dropped MQTT publish` 与 `dropped inbound MQTT cmd`，且 `/api/v1/debug` `{"action":"rescue"}` 仍畅通）；
    - `/ws/telemetry` 连接后会先回放最近 50 条历史消息，且 `status.ts` 为 13 位毫秒级时间戳。读取最新位姿时不要用本机秒级 `time.time()` 与 `ts` 比较，应先消费回放并等待至少 `1.0s` 获取最新 2Hz 实时帧。
 3. **安全门改动必做双回归**：
    - 修改 `06_simulation/仿真环境/sim/src/sim_core/sim_core/waypoint_controller.py` 的激光防护逻辑后，必须**同时验证自由轨迹（`task_free=True`）和命名巡检点（`P01~P10`，`task_free=False`）**；
@@ -93,4 +96,4 @@ description: >-
 
 - **严守实机与离线边界**：离线/仿真验证通过仅代表软件与配置就绪（在 `00_docs/05_progress_board.md` 标为 `🚧`），**绝不可冒充现场物理标靶（L1）、底盘编码器实测（L2）、实车移动建图（L3）或实车导航授权（L4）通过**。
 - **门禁如实口径**：`06_simulation/仿真环境/` 中仍有 25 项 `check_repository.py` 既有失败（`.png` / `logs/` / `deploy.ps1`），在清理或适配白名单前**仅声明“本次新增与修改文件 0 报错”，不得将全仓门禁标为通过**。
-- **多端同步与提交**：开始接手任务前先 `git pull --ff-only origin main` 并核对 `00_docs/05_progress_board.md`；本机未设全局 git 作者时，通过 `git -c user.name=<author> -c user.email=<email> commit` 沿用仓库既有提交者，不改动全局配置。
+- **多端同步与提交**：开始接手任务前先 `git pull --ff-only origin main` 并核对 `00_docs/05_progress_board.md`；本机若遇 `systemd-resolved` 无法解析 `github.com`，使用 `GIT_SSH_COMMAND='ssh -o HostName=20.205.243.166'` 绕过 DNS（不修改 `/etc/resolv.conf`）；本机未设全局 git 作者时，通过 `git -c user.name=<author> -c user.email=<email> commit` 沿用仓库既有提交者，不改动全局配置。

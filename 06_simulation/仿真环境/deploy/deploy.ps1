@@ -5,7 +5,8 @@ $ErrorActionPreference = 'Stop'
 
 $Server   = '192.168.3.189'
 $User     = 'root'
-$Password = '********'   # 已脱敏（rules.md A5）：运行前请替换为内网真实密码，或改用 SSH 密钥后删除本行
+$SimAuth  = $env:SIM_SSH_PASSWORD   # 运行前通过环境变量传入内网凭据，或改用 SSH 密钥（rules.md A5）
+if (-not $SimAuth) { throw '请先设置环境变量 SIM_SSH_PASSWORD 后再执行部署' }
 $PuttyDir = 'C:\Program Files (x86)\PuTTY'
 $Root     = Split-Path -Parent $PSScriptRoot   # 项目根
 $Remote   = '/opt/inspection-sim'
@@ -13,7 +14,7 @@ $Remote   = '/opt/inspection-sim'
 function Invoke-Remote {
   param([string]$Cmd, [int]$TimeoutSec = 300)
   Write-Host ">> $Cmd"
-  $p = Start-Process -FilePath "$PuttyDir\plink.exe" -ArgumentList @('-ssh','-batch','-pw',$Password,"$User@$Server",$Cmd) -NoNewWindow -Wait -PassThru -RedirectStandardOutput "$env:TEMP\plink_out.txt" -RedirectStandardError "$env:TEMP\plink_err.txt"
+  $p = Start-Process -FilePath "$PuttyDir\plink.exe" -ArgumentList @('-ssh','-batch','-pw',$SimAuth,"$User@$Server",$Cmd) -NoNewWindow -Wait -PassThru -RedirectStandardOutput "$env:TEMP\plink_out.txt" -RedirectStandardError "$env:TEMP\plink_err.txt"
   Get-Content "$env:TEMP\plink_out.txt" -ErrorAction SilentlyContinue
   Get-Content "$env:TEMP\plink_err.txt" -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch '^\s*$' }
   if ($p.ExitCode -ne 0) { throw "远程命令失败(exit=$($p.ExitCode)): $Cmd" }
@@ -23,7 +24,7 @@ Write-Host '== 1/4 建远端目录 =='
 Invoke-Remote "mkdir -p $Remote"
 
 Write-Host '== 2/4 上传代码（sim/gateway/deploy/docs）=='
-& "$PuttyDir\pscp.exe" -batch -pw $Password -r "$Root\sim" "$Root\gateway" "$Root\deploy" "$Root\docs" "${User}@${Server}:$Remote/"
+& "$PuttyDir\pscp.exe" -batch -pw $SimAuth -r "$Root\sim" "$Root\gateway" "$Root\deploy" "$Root\docs" "${User}@${Server}:$Remote/"
 if ($LASTEXITCODE -ne 0) { throw 'pscp 上传失败' }
 
 Write-Host '== 3/4 服务器准备（compose 组件 + nvidia runtime，幂等）=='

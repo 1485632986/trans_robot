@@ -1,5 +1,5 @@
 [Unit]
-Description=DIY inspection robot Compose stack
+Description=DIY inspection robot Compose stack (default motor-disabled bench/safe profile)
 Requires=docker.service
 After=docker.service network-online.target
 Wants=network-online.target
@@ -9,8 +9,12 @@ Type=simple
 User=robot
 Group=robot
 WorkingDirectory=/opt/diy-inspection-robot
-ExecStart=/usr/bin/docker compose -f /opt/diy-inspection-robot/07_deploy/docker-compose.robot.yml up --remove-orphans
-ExecStop=/usr/bin/docker compose -f /opt/diy-inspection-robot/07_deploy/docker-compose.robot.yml down
+# 启动前确认 udev 持久设备别名已就绪（由 07_deploy/udev/99-inspection-robot.rules 创建）
+ExecStartPre=/usr/bin/test -e /dev/inspection_lidar
+ExecStartPre=/usr/bin/test -e /dev/inspection_mcu
+# 默认以 dual-bench 安全模式拉起（不自动执行历史任务、不自动启用电机运动）
+ExecStart=/usr/bin/docker compose -f /opt/diy-inspection-robot/07_deploy/docker-compose.robot.yml --profile dual-bench up --remove-orphans
+ExecStop=/usr/bin/docker compose -f /opt/diy-inspection-robot/07_deploy/docker-compose.robot.yml --profile dual-bench down
 Restart=on-failure
 RestartSec=5
 TimeoutStartSec=0

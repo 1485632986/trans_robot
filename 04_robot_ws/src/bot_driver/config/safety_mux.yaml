@@ -1,0 +1,23 @@
+# P0-1 多源速度仲裁与激光近障安全监督参数基线
+
+cmd_vel_mux_node:
+  ros__parameters:
+    publish_hz: 20.0
+    teleop_timeout_s: 0.40
+    nav_timeout_s: 0.50
+    max_linear_mps: 0.50
+    max_angular_rps: 1.00
+    max_acc_x: 0.50
+    max_dec_x: 0.80
+    max_acc_w: 1.20
+    max_dec_w: 1.80
+
+safety_supervisor_node:
+  ros__parameters:
+    front_half_angle_deg: 35.0
+    stop_dist_m: 0.35
+    slowdown_dist_m: 0.70
+    min_slowdown_ratio: 0.30
+    scan_timeout_s: 0.60
+    mcu_timeout_s: 1.00
+    allow_rotate_on_stop: true
