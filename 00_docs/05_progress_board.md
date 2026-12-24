@@ -6,6 +6,7 @@
 
 | 日期 | 事项 | 负责人 | 状态 | 产出 / 备注 |
 | --- | --- | --- | --- | --- |
+| 2026-12-24 | RK3588 USB HUB 雷达与 ESP32-S3 双设备并发验证及 AI 交接 | Codex | 🚧 | [详细实测报告](../08_verification/06_rk3588_usb_hub_concurrency_report.md) · [后续任务与入口](#rk-hub-handoff)：双设备 USB 供电累计测试超过 20 分钟，无掉线/重枚举及内核过流日志；独立进程 MCU 600 秒 6,001 组指令、12,002 ACK、5 轮超时保护通过。雷达 620 秒 4,338 帧约 7 Hz、CRC=0，但角度回退 0.03°～0.05° 触发 3 次丢圈，严格零丢圈验收未通过。驱动修复、MCU ROS 桥与持久设备名待开发，C2 整体未完成 |
 | 2026-12-23 | C2-01 ESP32-S3 台式机无电机串口验证（C2 整体仍在进行） | Codex | ✅ | [实板报告](../08_verification/05_mcu_bench_report.md) · [固件与复测](../03_firmware/mcu_base/README.md)：原 Flash 双读一致；已烧录 `0.1.1-bench`，120 秒 1,200 条目标指令及 20 轮超时复测通过。只计算目标，始终禁能。板留台式机；待 C2-02 RK3588 串口联调和 C0 电气确认，真实反馈、急停与运动未验收 |
 | 2026-12-23 | 商业化实施与验收计划（计划完成，实施未启动） | Codex | ✅ | [C0～C6 分阶段计划](06_commercialization_implementation_plan.md)：基于 `4724817`；仿真 health/scene/tasks 本次只读检查通过；下一重点为 ESP32 底盘控制与真实反馈，并行平台业务闭环；未下发运动、未重部署、未宣称实车验收完成 |
 | 2026-12-23 | L1 实机前/右双方向对照锁死符号与零位（RK3588 `ttyUSB0`） | Gemini | 🚧 | 第 3 轮 39 帧 / `7.005 Hz`（有效格 `599/600`）：撤回右障后 `0°` 恢复 `589 mm`，操作者“正前方”放置障碍精准落于雷达 **`+90°` 扇区**（`[38.7°, 131.1°]` 中心 `84.9°`，最近 `99 mm @ +95.7°`，中位 `437 -> 104 mm`）。**结论**：① `clockwise=true` 左右符号 **100% 正确**（右→前为逆时针 `+90°`）；② 雷达当前 `0°` 指向右侧、偏车头约 `-90°`（装车时物理逆时针转 `90°` 或 URDF `base_to_laser_joint` 设 `yaw=-1.5708`）。仅余空旷环境 `0.50 m` 平板精测距离误差与装车 xyz 回填即可签批 L1 |
@@ -23,6 +24,31 @@
 | 2026-12-23 | 建立本共享进度板（00_docs/05_progress_board.md） | lead | ✅ | 后续集成事项在此登记 |
 | — | 骨架（worlds/launch/tests）与「仿真环境」完整栈的 launch/包结构统一评估 | 待认领 | ⏸ | 建议先完成平台↔仿真端到端对接 |
 | — | `07_deploy/docker-compose.sim.yml` 与 `仿真环境/deploy/docker-compose.yml` 编排边界梳理 | 待认领 | ⏸ | 两套 compose 并存，先明确使用场景 |
+
+<a id="rk-hub-handoff"></a>
+
+## AI 开发交接：RK3588 双设备并发（2026-12-24）
+
+**接手先读 [本次实测报告](../08_verification/06_rk3588_usb_hub_concurrency_report.md)。** 本次硬件测试基线为 `6f7c03b`，本交接提交只更新文档，尚未修改雷达驱动或新增 MCU ROS 节点。先保留本地改动并同步 `origin/main`；`D:/trans_robot` 与 Codex worktree 是独立 checkout，不能假设同步更新。
+
+### 当前已验证与结束状态
+
+- RK3588 `192.168.3.177` → Genesys Logic HUB → CH340 雷达 `/dev/ttyUSB0`（230400 8N1）与 CH343 ESP32-S3 `/dev/ttyACM0`（115200 8N1）。DC 5V 留空，板端仍为始终禁能的 `0.1.1-bench`，无电机。此前黑色上行线未枚举，换已验证的数据线后正常；不要只凭灯亮判断识别成功。
+- 两轮并发超过 20 分钟，未见 USB 断连、重枚举或内核过流日志。第二轮拆为独立容器后 MCU 达到约 10 Hz，6,001 组指令全部收到双 ACK，5 轮超时保护通过。只能确认本负载下通信稳定，电压、电流及供电余量未测。
+- 第二轮雷达发布/接收均为 4,338 帧，6.9997 Hz，CRC=0，丢圈=3；三个 CRC 正常的相邻包在约 94° 位置回退 0.03°～0.05°，触发现有 0.02° 容差。按实测字段构造数据已离线复现，未保存完整原始录包，第一轮单次丢圈的包级原因未捕获。**不能把双设备通信通过写成雷达零丢圈通过。**
+- 2026-12-24 06:24:35 UTC 收尾检查：两个临时测试容器均已退出且自动清理，两个串口无进程占用；MCU 最终 `disabled`、`fault_code=none`、左右目标 0、`feedback_valid=false`。SSH 已正常关闭，未配置自启动。雷达 USB 未断电，可能继续旋转；下次执行前重新检查设备和端口占用。仿真机 `192.168.3.189` 本轮未变更，登录凭据另行提供。
+
+### 接手任务（按依赖顺序）
+
+| 编号 / 优先级 | 当前状态 | 下一步与验收依据 | 代码入口 |
+| --- | --- | --- | --- |
+| H1 / P0 雷达包边界处理 | 已定位，未修复 | 根据实测重叠设计有界处理；覆盖 0.02°、0.03°、0.05°、跨圈切点、整包重放和较大回退，继续拒绝陈旧/不连续数据。现有测试把 0.03° 视为丢圈，须同步评审，不能只改阈值。先回归再实机录包，零丢圈目标未达就保留问题状态 | `04_robot_ws/src/bot_driver/bot_driver/lidar.py`、`test/test_lidar.py`、`test/test_lidar_ros.py` |
+| H2 / P0 MCU ROS 串口桥 | 未实现 | 实现独立进程的会话、心跳、ACK/序号校验、状态解包及失联处理；先用 bench 固件与虚拟串口验收。`feedback_valid=false` 或缺少真实轮速时，不向里程计伪造反馈；目标 RPM 不作实测 RPM | `04_robot_ws/src/bot_driver/bot_driver/serial_protocol.py`、`02_interfaces/mcu_serial_protocol.md`、`08_verification/check_mcu_bench.py`、`03_firmware/mcu_base/` |
+| H3 / P0 稳定设备映射与安装启动 | 未实现，可与 H1/H2 并行 | MCU 按唯一序列号 `5D68165643`，雷达按已核验的物理 USB 路径区分；现有 udev 只有注释模板。补节点入口、消息/TF 依赖、launch 与容器设备映射；验证安装后可启动、重启不串设备，重连不恢复旧目标 | `07_deploy/udev/99-inspection-robot.rules`、`04_robot_ws/src/bot_driver/CMakeLists.txt`、`package.xml`、`bot_bringup/` |
+| H4 / P1 联合回归与可复用测试 | 待 H1/H2/H3 | 把本轮临时并发逻辑整理成仓库复测工具，加入原始录包、分进程 CPU/延迟、CRC/丢圈、USB 日志和退出清理；以雷达 ROS 节点与 MCU ROS 节点实际同时运行验收。当前两个独立容器不互通 ROS，不能认定为跨节点 ROS 联调完成 | `08_verification/`、`04_robot_ws/src/bot_driver/`、[本轮参数与门槛](../08_verification/06_rk3588_usb_hub_concurrency_report.md) |
+| H5 / P1 真实反馈、移动 SLAM 与导航 | 等待电机及硬件前置条件 | 完成电机/驱动器/反馈/急停与 C0 确认，接真实轮速并验证动态 TF；按既有 L1→L4 推进标定、移动建图和 Nav2。保留既有离线成果，实物标靶、运动和物理制动分别验收 | [商业化 C0～C6 计划](06_commercialization_implementation_plan.md)、[L1～L4 交接](#lidar-handoff)、`bot_driver/bot_driver/odom_node.py` |
+
+已有集成缺口本次代码复核仍存在：`odom_node.py` 接收顶层 `left_rpm/right_rpm`，bench 状态没有这些实测字段；`bot_driver/CMakeLists.txt` 仅安装 `lidar_node`，`package.xml` 缺少该里程计节点使用的 `geometry_msgs/nav_msgs/std_msgs/tf2_ros` 运行依赖。本次全仓静态门禁实际为 26 项失败：仿真子项目 25 项，加 `Schema accepted invalid timestamp`；不能写成全仓通过或只剩 25 项。检查范围和限制见实测报告末节。
 
 <a id="lidar-handoff"></a>
 
