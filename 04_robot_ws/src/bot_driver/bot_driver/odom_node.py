@@ -35,6 +35,7 @@ class OdomNode(Node):
         self.tf_broadcaster = TransformBroadcaster(self)
         self.create_subscription(String, self.status_topic, self._on_mcu_status, 20)
         self.last_rx_mono = time.monotonic()
+        self._unvalid_feedback_warned = False
         self.get_logger().info(
             f"odom_node ready: {self.status_topic} -> /odom ({self.odom_frame}->{self.base_frame})"
         )
@@ -42,10 +43,24 @@ class OdomNode(Node):
     def _on_mcu_status(self, msg: String) -> None:
         try:
             data = json.loads(msg.data)
+        except (ValueError, TypeError) as exc:
+            self.get_logger().warning(f"丢弃非法轮速状态帧: {exc}")
+            return
+
+        # 铁律：feedback_valid != True 或缺少真实轮速字段时，绝不用目标 RPM 伪造里程计
+        if data.get("feedback_valid") is not True or "left_rpm" not in data or "right_rpm" not in data:
+            if not self._unvalid_feedback_warned:
+                self._unvalid_feedback_warned = True
+                self.get_logger().warning(
+                    "MCU 状态 feedback_valid!=true 或缺少实测 left_rpm/right_rpm，拒绝发布伪造里程计"
+                )
+            return
+
+        try:
             left_rpm = float(data["left_rpm"])
             right_rpm = float(data["right_rpm"])
-        except (ValueError, KeyError, TypeError) as exc:
-            self.get_logger().warning(f"丢弃非法轮速状态帧: {exc}")
+        except (ValueError, TypeError) as exc:
+            self.get_logger().warning(f"丢弃非法轮速数值: {exc}")
             return
 
         now_msg = self.get_clock().now().to_msg()

@@ -88,12 +88,19 @@ class LidarNode(Node):
                 if self.scans == 1 or self.scans % 100 == 0:
                     self.get_logger().info(
                         f"scans={self.scans} packets={self.lidar.packets} "
-                        f"crc_errors={self.lidar.crc_errors} dropped={self.lidar.dropped}"
+                        f"crc_errors={self.lidar.crc_errors} dropped={self.lidar.dropped} "
+                        f"overlaps={self.lidar.boundary_overlaps}"
                     )
         if now - self.last_scan > 3.0:
             raise TimeoutError("No valid complete scan for 3 s; check power, port and baudrate")
 
     def destroy_node(self):
+        if hasattr(self, "lidar"):
+            self.get_logger().info(
+                f"final scans={getattr(self, 'scans', 0)} packets={self.lidar.packets} "
+                f"crc_errors={self.lidar.crc_errors} dropped={self.lidar.dropped} "
+                f"overlaps={self.lidar.boundary_overlaps}"
+            )
         if self.port is not None:
             self.port.close()
         return super().destroy_node()

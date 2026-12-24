@@ -12,8 +12,41 @@ services:
     environment:
       ROS_DOMAIN_ID: "${ROS_DOMAIN_ID:-0}"
       ROS_AUTOMATIC_DISCOVERY_RANGE: LOCALHOST
-    # See 04_robot_ws/src/bot_driver/README.md before mapping a verified lidar.
-    # No device mapping or motor control is enabled in this scaffold.
+    # See 04_robot_ws/src/bot_driver/README.md and 07_deploy/udev/99-inspection-robot.rules.
+    # Default service publishes robot_description only; use profile "dual-bench"
+    # after installing udev rules for /dev/inspection_lidar and /dev/inspection_mcu.
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  dual-bench:
+    image: diy-inspection-robot/robot:dev
+    platform: linux/arm64
+    build:
+      context: ..
+      dockerfile: 07_deploy/Dockerfile.robot
+    profiles: ["dual-bench"]
+    init: true
+    network_mode: none
+    environment:
+      ROS_DOMAIN_ID: "${ROS_DOMAIN_ID:-0}"
+      ROS_AUTOMATIC_DISCOVERY_RANGE: LOCALHOST
+    devices:
+      - "${LIDAR_DEVICE:-/dev/inspection_lidar}:/dev/inspection_lidar"
+      - "${MCU_DEVICE:-/dev/inspection_mcu}:/dev/inspection_mcu"
+    command:
+      - bash
+      - -c
+      - >-
+        source /opt/ros/jazzy/setup.bash &&
+        source /opt/robot_ws/install/setup.bash &&
+        exec ros2 launch bot_driver dual_bench.launch.py
+        lidar_port:=/dev/inspection_lidar
+        mcu_port:=/dev/inspection_mcu
+        send_start:=false
+        forward_cmd_vel:=false
     logging:
       driver: local
       options:

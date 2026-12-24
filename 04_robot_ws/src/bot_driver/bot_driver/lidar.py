@@ -7,6 +7,8 @@ import struct
 START = bytes.fromhex("54 a0 04 00 00 00 00 5e")
 HEADER = b"\x54\x2c"
 PACKET_SIZE = 47
+# 相邻包首尾允许的最大角度重叠（度）：覆盖实测 0.02°~0.05° 抖动，远小于单射线间隔 ~0.50°
+MAX_PACKET_OVERLAP_DEG = 0.10
 
 
 def crc8(data):
@@ -41,7 +43,7 @@ class Lidar:
         self.clockwise = clockwise
         self.increment = math.tau / bins
         self.angle_min = -math.pi + self.increment / 2
-        self.packets = self.crc_errors = self.dropped = 0
+        self.packets = self.crc_errors = self.dropped = self.boundary_overlaps = 0
         self.reset()
 
     def reset(self):
@@ -92,25 +94,34 @@ class Lidar:
 
         # 16-bit device milliseconds wrap every 65.536 s. Do not map these
         # to UNIX time. They measure turn length and latency within a read.
+        dt = None
         if self._last_tick is not None:
             dt = (tick - self._last_tick) & 0xFFFF
             if dt > 30:
                 self._discard()
             self._elapsed += dt / 1000.0
         self._last_tick = tick
+        end_phase = (end / 100.0 + 180.0) % 360.0
 
         for k, (mm, confidence) in enumerate(struct.iter_unpack("<HB", packet[6:42])):
             # Cut at the rear, so ROS angles are ordered from -pi to +pi.
             phase = ((start + span * k / 11) / 100.0 + 180.0) % 360.0
             if self._last_phase is not None:
                 step = (phase - self._last_phase) % 360.0
-                # Adjacent packets on the bench occasionally overlap by
-                # 0.02 degrees (94.42 -> 94.40). Keep the nearer ray at
-                # the same phase, even across the rear cut. Never accept
-                # a whole replayed packet or a large backward step.
-                if k == 0 and round(step * 100) >= 35998:
+                overlap = (self._last_phase - phase) % 360.0
+                end_advance = (end_phase - self._last_phase) % 360.0
+                # 相邻包边界四重有界守卫：仅包首射线、回退 <= 0.10°、设备时间正常推进 (0 < dt <= 30ms)、
+                # 且本包尾角明显前进 (0.10° < end_advance < 18.0°)，防止整包重放、零时间重放与大幅回退。
+                if (
+                    k == 0
+                    and 0.0 < overlap <= MAX_PACKET_OVERLAP_DEG + 1e-6
+                    and dt is not None
+                    and 0 < dt <= 30
+                    and 0.10 < end_advance < 18.0
+                ):
                     phase = self._last_phase
-                elif step > 3.0:  # packet loss, backwards jump, or stale data
+                    self.boundary_overlaps += 1
+                elif step > 3.0:  # packet loss, backwards jump, replay, or stale data
                     self._discard()
                 elif phase < self._last_phase:
                     # Estimate when the ray crossed the rear boundary.

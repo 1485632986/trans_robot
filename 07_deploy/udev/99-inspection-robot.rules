@@ -1,8 +1,16 @@
-# Template only. No rule is active until the actual identifiers are recorded.
-# Inspect: udevadm info --attribute-walk --name=/dev/ttyUSB0
-# CH340 alone does not uniquely identify a lidar or MCU; match serial or USB path.
-# Replace every TBD, verify unique matches, then uncomment the appropriate rule.
-# SUBSYSTEM=="tty", ATTRS{idVendor}=="TBD", ATTRS{idProduct}=="TBD", ATTRS{serial}=="TBD_LIDAR", SYMLINK+="inspection_lidar", GROUP="dialout", MODE="0660"
-# SUBSYSTEM=="tty", ATTRS{idVendor}=="TBD", ATTRS{idProduct}=="TBD", ATTRS{serial}=="TBD_MCU", SYMLINK+="inspection_mcu", GROUP="dialout", MODE="0660"
-# For devices without a unique serial, use a verified physical USB path match.
+# Inspection robot persistent serial device symlinks (verified on RK3588 2026-12-24).
+# Re-verify before installing on a different host or USB port:
+#   udevadm info -q property -n /dev/ttyUSB0
+#   udevadm info -q property -n /dev/ttyACM0
+#   sudo cp 07_deploy/udev/99-inspection-robot.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules && sudo udevadm trigger
+
+# ESP32-S3 MCU (CH343 1a86:55d3): matched by unique hardware serial number.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="55d3", ATTRS{serial}=="5D68165643", SYMLINK+="inspection_mcu", GROUP="dialout", MODE="0660"
+
+# 2D Lidar (CH340 1a86:7523, no unique serial): matched by verified physical USB path 5-1.4.1.
+# If moved to another HUB port, update KERNELS after re-checking /dev/serial/by-path/.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", KERNELS=="5-1.4.1", SYMLINK+="inspection_lidar", GROUP="dialout", MODE="0660"
+
+# USB camera (TBD: uncomment after hardware serial is verified).
 # SUBSYSTEM=="video4linux", ATTRS{serial}=="TBD_CAMERA", ATTR{index}=="0", SYMLINK+="inspection_camera", GROUP="video", MODE="0660"

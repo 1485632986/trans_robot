@@ -74,16 +74,71 @@ class TestLidar(unittest.TestCase):
             self.assertEqual(decoder.crc_errors, int(bool(broken)))
 
     def test_adjacent_packet_overlap_is_bounded(self):
-        for overlap, expected in ((2, 2), (3, 1), (550, 1)):
+        # 实测相邻包边界重叠 0.02°/0.03°/0.05° 及上限 0.10° 允许夹紧并计数；0.11°/1.00°/5.50° 必须丢圈。
+        for overlap, expected, exp_ov in (
+            (2, 2, 1),
+            (3, 2, 1),
+            (5, 2, 1),
+            (10, 2, 1),
+            (11, 1, 0),
+            (100, 1, 0),
+            (550, 1, 0),
+        ):
             # Previous packet ends 0.50 degrees before the nominal start.
             buf = bytearray(packet(35))
             start = struct.unpack_from("<H", buf, 4)[0]
-            struct.pack_into("<H", buf, 4, start - 50 - overlap)
+            struct.pack_into("<H", buf, 4, (start - 50 - overlap) % 36000)
             buf[-1] = crc8(buf[:-1])
             decoder = Lidar()
-            data = stream(35) + buf + b"".join(packet(i) for i in range(36, 121))
-            self.assertEqual(len(decoder.feed(data)), expected)
-            self.assertEqual(decoder.dropped, 2 - expected)
+            data = stream(35) + bytes(buf) + b"".join(packet(i) for i in range(36, 121))
+            self.assertEqual(len(decoder.feed(data)), expected, f"overlap={overlap}")
+            self.assertEqual(decoder.dropped, 2 - expected, f"overlap={overlap}")
+            self.assertEqual(decoder.boundary_overlaps, exp_ov, f"overlap={overlap}")
+
+    def test_overlap_across_rear_cut_does_not_split_turn(self):
+        # packet(58) 止于 173.25° -> p59 从 173.75° 跨过 180.00° 后方切点止于 180.02°（phase=0.02°）
+        # -> p60 起点回退 0.05° 至 179.97°（phase=359.97°）并止于 185.47° -> packet(61) 从 185.75° 衔接。
+        # 应仅夹紧包首不误触发第二次切圈，保持完整 2 圈零丢圈。
+        p59 = bytearray(packet(59))
+        struct.pack_into("<H", p59, 4, 17375)   # 173.75°
+        struct.pack_into("<H", p59, 42, 18002)  # 180.02° (跨过 180° 切点)
+        p59[-1] = crc8(p59[:-1])
+
+        p60 = bytearray(packet(60))
+        struct.pack_into("<H", p60, 4, 17997)   # 179.97° (回退 0.05° 跨切点)
+        struct.pack_into("<H", p60, 42, 18547)  # 185.47° (包尾前进 5.45°)
+        p60[-1] = crc8(p60[:-1])
+
+        decoder = Lidar()
+        data = stream(59) + bytes(p59) + bytes(p60) + b"".join(packet(i) for i in range(61, 122))
+        scans = decoder.feed(data)
+        self.assertEqual(len(scans), 2)
+        self.assertEqual(decoder.dropped, 0)
+        self.assertEqual(decoder.boundary_overlaps, 1)
+
+    def test_whole_packet_replay_and_zero_dt_rejected(self):
+        # 1) 整包重放（与前一包完全相同的起止角）即使微调时间戳也必须拒绝丢圈
+        p34 = packet(34)
+        p34_replay = bytearray(p34)
+        tick = struct.unpack_from("<H", p34_replay, 44)[0]
+        struct.pack_into("<H", p34_replay, 44, (tick + 2) % 65536)
+        p34_replay[-1] = crc8(p34_replay[:-1])
+        decoder = Lidar()
+        data = stream(35) + bytes(p34_replay) + b"".join(packet(i) for i in range(35, 121))
+        self.assertEqual(len(decoder.feed(data)), 1)
+        self.assertEqual(decoder.dropped, 1)
+
+        # 2) 包首重叠 0.05° 但设备时间戳 dt==0（疑似重复/陈旧包）必须拒绝丢圈
+        p35_zero_dt = bytearray(packet(35))
+        start = struct.unpack_from("<H", p35_zero_dt, 4)[0]
+        prev_tick = struct.unpack_from("<H", packet(34), 44)[0]
+        struct.pack_into("<H", p35_zero_dt, 4, (start - 55) % 36000)
+        struct.pack_into("<H", p35_zero_dt, 44, prev_tick)
+        p35_zero_dt[-1] = crc8(p35_zero_dt[:-1])
+        decoder2 = Lidar()
+        data2 = stream(35) + bytes(p35_zero_dt) + b"".join(packet(i) for i in range(36, 121))
+        self.assertEqual(len(decoder2.feed(data2)), 1)
+        self.assertEqual(decoder2.dropped, 1)
 
     def test_no_returns_and_reset(self):
         decoder = Lidar()

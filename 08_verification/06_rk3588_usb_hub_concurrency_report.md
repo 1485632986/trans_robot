@@ -106,3 +106,21 @@ MCU by-path:  /dev/serial/by-path/platform-xhci-hcd.9.auto-usb-0:1.2:1.0
 - `git diff --check` 通过；提交前仅显式暂存本报告、共享工作板和台式机报告的后续进展链接。
 - `python 08_verification/check_repository.py` 实际退出码为 1，共 26 项失败：仿真子项目的 25 项凭据模式/制品目录/二进制编码检查，加上 `Schema accepted invalid timestamp`。后者的环境或依赖原因本轮未定位；不能继续沿用历史“只有 25 项”的口径。检查输出隐藏了疑似凭据值，本报告不复制这些值。
 - 当前修改没有涉及上述失败路径、schema 或检查脚本。门禁另提示本机缺少 GNU Make/POSIX shell，未执行 `make help`；仅完成 Makefile 静态检查。驱动单测、容器构建和硬件回归没有因本次纯文档交接重复运行。
+
+## H1～H4 修复与同域双 ROS 节点实机复测（2026-12-24 后续）
+
+基于 `531bc41` 完成了 H1～H4 开发，并在同一 RK3588（`192.168.3.177`）与同一 USB HUB 接线上执行了实机验收：
+
+1. **H1 雷达包边界有界守卫**：`bot_driver/lidar.py` 在包首重叠处理上增加四重守卫（仅 `k==0`、回退 `<=0.10°`、设备时间差 `0 < dt <= 30 ms`、包尾严格前进 `0.10°~18.0°`），并增加 `boundary_overlaps` 统计；`test_lidar.py` 扩展至 9 项（覆盖 0.02°/0.03°/0.05°/0.10° 重叠、0.11°/1°/5.5° 拒绝、跨 180° 后方切点、整包重放与 `dt=0` 拒绝）。
+2. **H2 独立 MCU ROS 串口桥与防伪造守卫**：新增 `mcu_bridge.py`、`mcu_bridge_node.py` 及 `odom_node.py` 的 `feedback_valid==true` 强校验；PTY 集成测试（`test_mcu_bridge.py`）覆盖 ROM 噪声丢弃、被动识别、握手/心跳/ACK、预览、断线重连不恢复旧速度及伪造轮速拦截。
+3. **H3 持久设备别名与安装启动**：在 RK3588 安装 `07_deploy/udev/99-inspection-robot.rules` 并触发规则后实测生成 `/dev/inspection_lidar -> ttyUSB0` 与 `/dev/inspection_mcu -> ttyACM0`；补齐 `bot_driver` 三个可执行入口、`package.xml` 缺失依赖、`dual_bench.launch.py` 与 `docker-compose.robot.yml` `dual-bench` profile。
+4. **H4 同域双 ROS 2 节点 120 秒实机并发复测**（工具 `08_verification/check_dual_device_concurrency.py`，镜像 `trans-robot-lidar:slam-20261223`，容器内 3 包构建 `7.06s`、12 项容器测试全绿）：
+
+| 指标 | H1～H4 120s 同域双 ROS 节点实测结果 |
+| --- | --- |
+| 雷达 ROS 节点（`lidar_node`） | 收到 **842 帧**（节点日志 900 圈 / 46,321 包）、**`7.0061 Hz`**、最大时间戳间隔 **`147.41 ms`**、有效格 `562/571/576`、**`crc_errors=0`**、**`dropped=0`**、`overlaps=0` |
+| MCU ROS 节点（`mcu_bridge_node`） | 同域收到 **1,158 条 `/mcu/status`**、经 `/cmd_vel` 下发 **583 条受控预览指令**、**`1,725` 条 ACK 全部接受**（`ack_rejected=0`、`ack_timeouts=0`、`rx_seq_gaps=0`、`reconnects=0`）、最大 ACK RTT `70.08 ms` |
+| 安全底线校验 | `forged_feedback_seen=false`，收尾状态 `idle`、`enabled=false`、`feedback_valid=false`、`fault_code=none`、左右目标 `0.0 / 0.0` |
+| 内核与串口收尾 | `dmesg` 无新增 USB 断连/重枚举/过流日志；临时容器 `rk-h4-verify` 已自动清理；`/dev/ttyUSB0` 与 `/dev/ttyACM0` 均确认无占用（`BOTH_PORTS_FREE`） |
+
+> 注：本轮 120 秒实测 `dropped=0`，但尚未达到前轮 620 秒长稳时长，且测试期间 `overlaps=0` 未触发偶发重叠边界；后续可在需要时执行 `--duration 600` 长稳留档复核。另本次测试后已将并发工具的 `/proc` 统计升级为按进程树汇总（穿透 `ros2 run` 包装进程）。
