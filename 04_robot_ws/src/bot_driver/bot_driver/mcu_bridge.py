@@ -65,6 +65,7 @@ class McuSerialClient:
         self.identified = False
         self.hello_acked = False
         self.session_active = False
+        self.stopped_latched = False
         self.last_status: Optional[Dict[str, Any]] = None
         self.last_status_mono: float = 0.0
         self.last_hb_sent_mono: float = 0.0
@@ -142,6 +143,10 @@ class McuSerialClient:
                 return
 
         if not self.identified:
+            return
+
+        # 急停锁存：收到主动 stop 后禁止自动重新握手，必须由上层显式 resume_session() 解除
+        if self.stopped_latched:
             return
 
         # 已被动识别：若尚未建立会话，发起 hello 握手（节流 0.5s 重试）
@@ -253,20 +258,29 @@ class McuSerialClient:
         return self._write_frame("cmd_vel", {"linear_mps": round(v, 4), "angular_rps": round(w, 4)}, now)
 
     def send_stop(self, reason: str = "host_stop", now_mono: Optional[float] = None) -> Optional[int]:
-        """发送优先停止指令并关闭当前会话。"""
+        """发送优先停止指令并关闭当前会话，同时锁存停止态直至显式恢复。"""
         if not self.identified:
             return None
         now = time.monotonic() if now_mono is None else float(now_mono)
         seq = self._write_frame("stop", {"reason": reason or "host_stop"}, now)
+        self.stopped_latched = True
         self.hello_acked = False
         self.session_active = False
         return seq
+
+    def resume_session(self) -> None:
+        """显式解除急停锁存，允许下一次 poll() 重新发起 hello 握手（目标保持 0）。"""
+        if self.stopped_latched:
+            self.stopped_latched = False
+            self.last_hello_sent_mono = 0.0
+            self._log("info", "MCU 急停锁存已显式解除，准备重新发起 hello 握手")
 
     def stats_dict(self) -> Dict[str, Any]:
         """返回桥接层运行统计快照。"""
         return {
             "identified": self.identified,
             "session_active": self.session_active,
+            "stopped_latched": self.stopped_latched,
             "status_rx": self.status_rx,
             "ack_rx": self.ack_rx,
             "ack_accepted": self.ack_accepted,

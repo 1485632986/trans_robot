@@ -219,7 +219,7 @@ class TestMcuBridge(unittest.TestCase):
             self.assertEqual(client.last_status["left_target_rpm"], 0.0)
             self.assertEqual(client.last_status["right_target_rpm"], 0.0)
 
-            # 4) 发送 stop 关闭会话
+            # 4) 发送 stop 关闭会话并验证急停锁存（0.65s 内绝不自动重握手，拒绝 cmd_vel）
             client.send_stop("test_done")
             end_st = time.monotonic() + 0.4
             while time.monotonic() < end_st:
@@ -228,7 +228,38 @@ class TestMcuBridge(unittest.TestCase):
                     break
                 time.sleep(0.01)
             self.assertEqual(client.last_status["state"], "stopped")
+            self.assertTrue(client.stopped_latched)
             self.assertFalse(client.session_active)
+            self.assertEqual(client.last_status["left_target_rpm"], 0.0)
+            self.assertEqual(client.last_status["right_target_rpm"], 0.0)
+
+            # 持续 poll 超过原 0.5s 重握手周期，确认锁存生效且 cmd_vel 被拒
+            latch_end = time.monotonic() + 0.65
+            while time.monotonic() < latch_end:
+                client.poll()
+                self.assertIsNone(client.send_cmd_vel(0.2, 0.0))
+                time.sleep(0.01)
+            self.assertTrue(client.stopped_latched)
+            self.assertFalse(client.session_active)
+            self.assertEqual(client.last_status["state"], "stopped")
+            self.assertEqual(client.last_status["left_target_rpm"], 0.0)
+            self.assertEqual(client.last_status["right_target_rpm"], 0.0)
+
+            # 5) 显式 resume_session() 后重新握手，恢复会话且目标保持 0.0
+            client.resume_session()
+            self.assertFalse(client.stopped_latched)
+            end_res = time.monotonic() + 1.5
+            while time.monotonic() < end_res and not client.session_active:
+                client.poll()
+                time.sleep(0.01)
+            self.assertTrue(client.session_active)
+            rx_after_res = client.status_rx
+            end_res_st = time.monotonic() + 0.5
+            while time.monotonic() < end_res_st and client.status_rx == rx_after_res:
+                client.poll()
+                time.sleep(0.01)
+            self.assertEqual(client.last_status["left_target_rpm"], 0.0)
+            self.assertEqual(client.last_status["right_target_rpm"], 0.0)
         finally:
             fake.stop()
             os.close(m_fd)

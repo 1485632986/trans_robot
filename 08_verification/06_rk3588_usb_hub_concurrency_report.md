@@ -123,4 +123,32 @@ MCU by-path:  /dev/serial/by-path/platform-xhci-hcd.9.auto-usb-0:1.2:1.0
 | 安全底线校验 | `forged_feedback_seen=false`，收尾状态 `idle`、`enabled=false`、`feedback_valid=false`、`fault_code=none`、左右目标 `0.0 / 0.0` |
 | 内核与串口收尾 | `dmesg` 无新增 USB 断连/重枚举/过流日志；临时容器 `rk-h4-verify` 已自动清理；`/dev/ttyUSB0` 与 `/dev/ttyACM0` 均确认无占用（`BOTH_PORTS_FREE`） |
 
-> 注：本轮 120 秒实测 `dropped=0`，但尚未达到前轮 620 秒长稳时长，且测试期间 `overlaps=0` 未触发偶发重叠边界；后续可在需要时执行 `--duration 600` 长稳留档复核。另本次测试后已将并发工具的 `/proc` 统计升级为按进程树汇总（穿透 `ros2 run` 包装进程）。
+> 注：本轮 120 秒实测 `dropped=0`，但尚未达到前轮 620 秒长稳时长，且测试期间 `overlaps=0` 未触发偶发重叠边界；随后补齐急停锁存并执行了 600 秒长稳复测及 H2/H3 真机安全验收（见下节）。
+
+## H2 急停锁存加固、H3 Launch 与 600 秒长稳并发实机复测（2026-12-24 追加）
+
+针对前轮 120 秒测试留下的三项缺口（未验证 `stop` 后防自动重握手锁存、未在实板跑 launch/异常断联/防伪造里程计联测、未跑 600 秒长稳及真实进程树 CPU/RSS），完成以下改动与 RK3588（`192.168.3.177`，同一 USB HUB 接线，容器 `trans-robot-lidar:slam-20261223`）实机验证：
+
+1. **H2 急停锁存与显式恢复加固**：
+   - `bot_driver/mcu_bridge.py` 增加 `stopped_latched` 标志与 `resume_session()`：收到主动 `send_stop()` 后关闭会话并锁存停止态，`poll()` 期间禁止自动重新发起 `hello` 握手（仍持续读取并上报 MCU 状态帧）；只有显式调用 `resume_session()` 后才重新握手，且目标保持 `0.0`。
+   - `bot_driver/mcu_bridge_node.py` 增加 `/mcu/resume`（`std_msgs/String`）订阅入口，并在 `/mcu/status` 的 `bridge` 统计中暴露 `stopped_latched`。
+   - `test_mcu_bridge.py` 补充 `stop` 锁存 0.65s 期间持续拒收 `cmd_vel` 及 `resume_session()` 显式恢复断言；RK3588 容器内 3 包构建 `5.63s`、`pytest` **12/12 通过**（`1.94s`）。
+2. **H3 Launch 实机启动验证**（每项独立观测 8s 并优雅 `SIGINT` 退出，`passed=true`）：
+   - `ros2 launch bot_driver dual_bench.launch.py`：`/scan=49`、`/mcu/status=67`、`/mcu/connected=true`，退出码 `0`。
+   - `ros2 launch bot_bringup robot.launch.py enable_lidar:=true enable_mcu:=true`：`/scan=50`、`/mcu/status=68`、`/mcu/connected=true`、`/tf_static=['base_link->laser_link']`，退出码 `0`。
+3. **H2 实板异常、急停锁存与防伪造里程计验证**（新增可复用脚本 `08_verification/check_mcu_safety_and_odom_guard.py`，全部 `passed=true`）：
+   - **Case A（防伪造里程计）**：并发运行 `mcu_bridge_node(forward_cmd_vel:=true)` 与 `odom_node`，连续下发 `/cmd_vel(0.2, 0.0)` 3s；MCU 28/28 帧进入 `preview`、`max_left_target_rpm=29.383`、`feedback_valid=false`、`enabled=false`、`forged_feedback_seen=false`，同期 `/odom` 收到 **0 帧**、`/tf(odom->base_link)` 收到 **0 帧**。
+   - **Case B（急停锁存 + 显式恢复）**：发布 `/mcu/stop` 后 MCU 进入 `stopped` 且目标归零；随后 1.2s 内持续发 `/cmd_vel(0.2, 0.0)`，12/12 帧保持 `state=stopped`、`stopped_latched=true`、`session_active=false`、`target_rpm=0.0`；发布 `/mcu/resume` 后成功重建会话，回到 `state=idle` 且左右目标仍为 `0.0`。
+   - **Case C（`SIGKILL` 强杀断联超时保护 + 重启不恢复旧速度）**：预览 `29.383 rpm` 下对 `mcu_bridge_node` 进程树直接发送 `SIGKILL`（绕过 `destroy_node` 的 `stop`），静默 0.9s（> 500ms 固件超时保护）后重启节点（不再发 `/cmd_vel`）；重连成功，首帧即归零（`disabled -> idle`），10/10 帧目标全为 `0.0` 且未恢复 `preview`，全程 `/odom=0`、`/tf=0`。
+4. **H1/H4 600 秒（10 分钟）同域双 ROS 2 节点长稳并发验证**（`08_verification/check_dual_device_concurrency.py --duration 600 --preview-cmd --scan-ndjson-out ...`，`passed=true`）：
+
+| 指标 | H1～H4 600s 长稳同域双 ROS 节点实测结果 |
+| --- | --- |
+| 运行时长 | 观测窗口 **`600.12 s`**（含预热与收尾总计 `616.98 s`） |
+| 雷达 ROS 节点（`lidar_node`） | 收到 **`4,205` 帧**（`/scan` NDJSON 同步落盘 `4,205` 行 / `10.26 MiB`）、节点计数 **`221,244` 包**、**`7.0058 Hz`**、最大时间戳间隔 **`147.79 ms`**、有效格 `563 / 571 / 579`、**`crc_errors=0`**、**`dropped=0`**、**实测命中 `overlaps=3` 并全部平滑吸收无丢圈** |
+| MCU ROS 节点（`mcu_bridge_node`） | 同域收到 **`5,768` 条 `/mcu/status`**、经 `/cmd_vel` 下发 **`2,913` 条受控预览指令**、**`8,575` 条 ACK 全部接受**（`ack_rejected=0`、`ack_timeouts=0`、`rx_seq_gaps=0`、`reconnects=0`、`dropped_oversize=0`、`dropped_invalid=9` 仅首连 ROM 文本行）、最大 ACK RTT **`71.43 ms`**（末次 `35.43 ms`） |
+| 进程树资源占用（穿透 `ros2 run`） | `lidar_node`：`cpu_pct=72.12%`（单核口径，8 核 RK3588 约 9%）、`rss_max=90.66 MiB`；`mcu_bridge_node`：`cpu_pct=44.55%`（单核口径，8 核约 5.6%）、`rss_max=90.44 MiB` |
+| 安全底线校验 | `forged_feedback_seen=false`，收尾 `/mcu/stop` 后 `final_state=stopped`、`stopped_latched=true`、`final_enabled=false`、`final_feedback_valid=false`、`final_fault_code=software_stop`、左右目标 `0.0 / 0.0` |
+| 内核与串口收尾 | 测试前后 `dmesg` 行数均为 `1,220` 行（**新增 0 行**，无任何 USB 断连/复位/过流/重枚举日志）；临时容器与 `/tmp/rk_h4_long` 均已清理；`fuser` 确认 `/dev/ttyUSB0` 与 `/dev/ttyACM0` 均已释放（`BOTH_PORTS_FREE`） |
+
+> 边界声明：以上结论证明无电机 `0.1.1-bench` 台架下 H1～H4（雷达边界守卫、MCU 独立 ROS 桥、急停锁存、防伪造里程计、持久设备别名、Launch 与 600s 长稳并发）已全部实机闭环；由于电机与电池尚未到货，真实编码器轮速、动态 `odom -> base_link` 积分、移动 SLAM 与物理急停制动仍归属 H5 待实物到货后验收。

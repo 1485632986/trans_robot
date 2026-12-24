@@ -54,6 +54,7 @@ class McuBridgeNode(Node):
         self.pub_connected = self.create_publisher(Bool, "/mcu/connected", 10)
         self.create_subscription(Twist, "/cmd_vel", self._on_cmd_vel, 10)
         self.create_subscription(String, "/mcu/stop", self._on_stop, 10)
+        self.create_subscription(String, "/mcu/resume", self._on_resume, 10)
 
         self.port = serial.Serial(
             port=None,
@@ -108,6 +109,13 @@ class McuBridgeNode(Node):
             return
         reason = msg.data.strip() if msg.data else "ros_stop"
         self.client.send_stop(reason)
+
+    def _on_resume(self, msg: String) -> None:
+        if self.client is None:
+            return
+        reason = msg.data.strip() if msg.data else "ros_resume"
+        self.get_logger().info(f"收到 /mcu/resume({reason})，解除急停锁存")
+        self.client.resume_session()
 
     def _on_poll(self) -> None:
         if self.client is None:
