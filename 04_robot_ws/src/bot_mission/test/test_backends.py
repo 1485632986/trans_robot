@@ -25,6 +25,7 @@ class _MockSimState:
         self.force_status = "done"
         self.reject_create = False
         self.cancelled_ids = []
+        self.snapshot_paths = []
 
 
 def _make_handler(state: _MockSimState):
@@ -62,6 +63,8 @@ def _make_handler(state: _MockSimState):
                     t = dict(t, status="running", progress=50.0)
                 self._send_json(200, t)
             elif self.path.startswith("/api/v1/snapshot"):
+                with state.lock:
+                    state.snapshot_paths.append(self.path)
                 raw = state.jpeg_bytes
                 self.send_response(200)
                 self.send_header("Content-Type", "image/jpeg")
@@ -165,6 +168,10 @@ class TestBackends(unittest.TestCase):
                 )
             self.assertEqual(fsm.state, MissionState.COMPLETED)
             self.assertEqual(len(list(Path(tmp).glob("*.jpg"))), 2)
+            self.assertEqual(
+                self.state.snapshot_paths,
+                ["/api/v1/snapshot?cam=visible&point=P01", "/api/v1/snapshot?cam=visible&point=P02"],
+            )
 
     def test_sim_rest_rejects_bad_jpeg_and_http_400(self):
         self.assertFalse(is_valid_jpeg(FAKE_BAD_JPEG))

@@ -425,15 +425,38 @@ async def debug_cmd(body: Dict[str, Any]):
 # --- REST: snapshot / scene / health ----------------------------------------------------
 
 @app.get("/api/v1/snapshot")
-async def snapshot(cam: str = Query(default="visible")):
-    """Serve the latest snapshot written by sim-core into SNAP_DIR."""
+async def snapshot(
+    cam: str = Query(default="visible"),
+    point: Optional[str] = Query(default=None),
+):
+    """Serve the latest snapshot written by sim-core into SNAP_DIR.
+
+    When cam == 'visible' and a valid inspection point id (e.g. P01) is given,
+    prefer the newest {point}_*.jpg snapshot file and fall back to latest_visible.jpg.
+    """
     filename = config.SNAPSHOT_FILES.get(cam)
     if filename is None:
         raise HTTPException(status_code=400, detail="cam must be 'visible' or 'thermal'")
-    path = Path(config.SNAP_DIR) / filename
+    snap_dir = Path(config.SNAP_DIR)
+    path = snap_dir / filename
+    if cam == "visible" and point is not None:
+        pid = point.strip().upper()
+        if not _POINT_ID_RE.match(pid):
+            raise HTTPException(status_code=400, detail="point must look like 'P01'")
+        matches = sorted(
+            snap_dir.glob(f"{pid}_*.jpg"),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        if matches:
+            path = matches[0]
     if not path.is_file():
         raise HTTPException(status_code=404, detail=f"snapshot not available: {path.name}")
-    return FileResponse(path, media_type=config.SNAPSHOT_MEDIA_TYPES[cam])
+    return FileResponse(
+        path,
+        media_type=config.SNAPSHOT_MEDIA_TYPES[cam],
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate"},
+    )
 
 
 @app.get("/api/v1/scene")

@@ -132,8 +132,16 @@ class SimRestBackend:
         payload.update(kwargs)
         return self._json_request("POST", "/api/v1/debug", body=payload)
 
-    def fetch_visible_jpeg(self, min_bytes: int = 1024) -> bytes:
-        code, raw = self._request("GET", "/api/v1/snapshot?cam=visible")
+    def fetch_visible_jpeg(
+        self,
+        *,
+        point_id: Optional[str] = None,
+        min_bytes: int = 1024,
+    ) -> bytes:
+        path = "/api/v1/snapshot?cam=visible"
+        if point_id:
+            path = f"{path}&point={str(point_id).strip().upper()}"
+        code, raw = self._request("GET", path)
         if code != 200:
             raise RuntimeError(f"抓拍失败: HTTP {code}")
         if not is_valid_jpeg(raw, min_bytes=min_bytes):
@@ -242,7 +250,7 @@ class SimRestBackend:
 
         # 已确认到达 -> 抓拍并落盘校验 JPEG
         try:
-            jpeg = self.fetch_visible_jpeg(min_bytes=min_jpeg_bytes)
+            jpeg = self.fetch_visible_jpeg(point_id=point_id, min_bytes=min_jpeg_bytes)
         except Exception as exc:
             return PointExecutionResult(
                 arrived=True,
