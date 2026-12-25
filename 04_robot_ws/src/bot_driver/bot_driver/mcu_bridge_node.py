@@ -31,6 +31,8 @@ class McuBridgeNode(Node):
         self.client = None
         self.forward_cmd_vel = False
         self.last_log_mono = 0.0
+        self.last_conn_pub_mono = 0.0
+        self._last_conn_val = None
 
     def start(self) -> None:
         def param(name, default):
@@ -121,11 +123,15 @@ class McuBridgeNode(Node):
         if self.client is None:
             return
         self.client.poll()
-        conn = Bool()
-        conn.data = bool(self.client.identified and self.client.session_active)
-        self.pub_connected.publish(conn)
-
         now = time.monotonic()
+        conn_val = bool(self.client.identified and self.client.session_active)
+        if conn_val != self._last_conn_val or (now - self.last_conn_pub_mono) >= 0.10:
+            self._last_conn_val = conn_val
+            self.last_conn_pub_mono = now
+            conn = Bool()
+            conn.data = conn_val
+            self.pub_connected.publish(conn)
+
         if now - self.last_log_mono >= 10.0:
             self.last_log_mono = now
             st = self.client.stats_dict()

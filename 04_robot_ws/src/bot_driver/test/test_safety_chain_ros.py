@@ -24,7 +24,7 @@ from pathlib import Path
 try:
     import rclpy
     from geometry_msgs.msg import Twist
-    from rclpy.executors import MultiThreadedExecutor
+    from rclpy.executors import SingleThreadedExecutor
     from rclpy.node import Node
     from rclpy.parameter import Parameter
     from rclpy.qos import qos_profile_sensor_data
@@ -298,7 +298,7 @@ class TestSafetyChainRos(unittest.TestCase):
 
         _start_mcu_with_params()
 
-        executor = MultiThreadedExecutor(num_threads=4)
+        executor = SingleThreadedExecutor()
         for n in (mux_node, sup_node, mcu_node, harness):
             executor.add_node(n)
         spin_thread = threading.Thread(target=executor.spin, daemon=True)

@@ -45,3 +45,21 @@
 - 本轮**未连接、未操作、未刷写** RK3588（`192.168.3.177`）与 ESP32-S3 实板。
 - 实车动力电池、57 电机、`24V→12V` DC-DC 模块、独立 3.3V 报警回传隔离与物理急停回路尚未到货/装配，**H5 / C2 运动 / C3 标定与真实里程计 / C4 实车建图导航 / C5 实车巡检均仍待硬件到位后现场验收**。
 - `test_lidar_ros.py` 因离线 `sim:dev` 镜像未预装 `python3-serial` 在容器内未跑通（该用例已在 RK3588 含 `pyserial` 镜像中通过）。
+
+## 5. 2026-12-25 后续实机安全链与仿真抓拍去重/`pose_source=odom` 追加验收
+
+针对上述遗留项（RK3588 新安全链路实机验证、仿真两点抓拍哈希重复、`pose_source=odom` 脱离真值巡检对比及 `24V→12V` 台账同步），完成以下改动与双端实测闭环：
+
+1. **硬件台账同步**：更新 [bom.csv](../01_hardware/bom.csv) 与 [c0_electrical_prefreeze.md](../01_hardware/electrical/c0_electrical_prefreeze.md)，将 `HW-011` 更新为已采购的 `13–38V → 12V 6A`（72W）DC-DC 降压模块（待 `SPPS-C3010` 空载复核），将 `HW-014` 更新为已下单的朗泰沣 8S2P `25.6V 12Ah` 30A 保护板电池套装。
+2. **RK3588（`192.168.3.177`）ARM64 全量测试与真机安全控制链闭环**：
+   - 修复实机测试中发现的 ARM64 多线程 GIL 抖动问题：`mcu_bridge_node.py` 将 `/mcu/connected` 发布由 100Hz 节流为状态变更或 10Hz 周期发布；`test_safety_chain_ros.py` 改用 `SingleThreadedExecutor`。
+   - ARM64 离线容器 `trans-robot-lidar:slam-20261223`（含 `pyserial`）内：**5 包编译 `7.30s`**、全量 **`37 passed in 8.85s`**（含 `test_lidar_ros.py` 与 `test_safety_chain_ros.py`）。
+   - 新增并执行 [check_rk3588_live_safety_chain.py](check_rk3588_live_safety_chain.py)（`--send-start`，真实 `/dev/inspection_lidar` + 真实 `/dev/inspection_mcu` + `cmd_vel_mux_node` + `safety_supervisor_node` + `mission_node`），**3/3 全绿通过**：
+     - **Case 1（真实障碍阻断 + 后退脱困）**：真实雷达测得前向最近障碍 `front_min_m=0.232 m`（`<= 0.35 m`），`safety_supervisor_node` 进入 `stop_obstacle` 将 `/cmd_vel_nav` 前进 `0.20 m/s` 阻断为 `0.0 rpm`；下发后退 `-0.15 m/s` 脱困指令穿透至真实 ESP32-S3，计算目标 `-22.037 rpm`；`mission_node` 初始安全态 `idle`。
+     - **Case 2（人工抢占）**：`/cmd_vel_teleop` 成功抢占 `/cmd_vel_nav`（`active_source="teleop"`）。
+     - **Case 3（真雷达断流急停锁存）**：`SIGKILL` 杀掉真实 `lidar_node` 后，触发 `latched_fault(scan_timeout)` 自动发布 `/mcu/stop`，真实 ESP32-S3 切入 `stopped` 锁存态并归零，后续 1.0s 内 10/10 帧全部保持 `stopped`、`stopped_latched=true`、`forged_feedback_seen=false`。
+   - 宿主机收尾核验：`dmesg` 前后均为 `1,221` 行（新增 0 行）、`BOTH_PORTS_FREE`、`/tmp/rk_safety_live` 已清理、无关容器未触碰。
+3. **仿真服务器（`192.168.3.189`）抓拍去重修复与 `pose_source=odom` 巡检对比**：
+   - 定位到远端运行的仍是旧版 `gateway/app/main.py` 与 `camera_streamer.py`（未同步本地 `&point=` 按点位取最新抓拍及原子刷新逻辑）；备份至 `/tmp/sim_backup_20261225/` 后热部署最新两份文件并校验 `sha256sum` 一致，重启 `dc-gateway` 与 `dc-sim-core`。
+   - 重跑 `check_mission_sim_e2e.py` **全绿通过**：`P01`（`8,513 bytes`, `sha256: 53b01f83090d...`）与 `P02`（`8,499 bytes`, `sha256: 9da7f76fb066...`）哈希完全独立（`SNAP_UNIQUE: True`），中途取消 `P03→P04` 通过。
+   - 临时切换 `sim_core.launch.py` `pose_source=odom` 重启 `dc-sim-core` 并执行 `P01→P04` 巡检（任务 `8851c4a4`）：脱离 Gazebo 真值下 4/4 点位依次精准到站并完成 4 张抓拍，耗时 **`62.58 s`**（`status="done"`, `progress=100.0`）；随后立即恢复默认 `pose_source=ground_truth` 并重启确认 `/api/v1/health` 正常。
