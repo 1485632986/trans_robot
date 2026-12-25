@@ -1,8 +1,9 @@
 rail_id,load,quantity,input_voltage_v,typical_current_a,peak_current_a,typical_power_w,peak_power_w,converter_efficiency,design_margin_pct,fuse_rating_a,status,measurement_reference
-PWR-001,RK3588上位机,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,待测,TBD
-PWR-002,ESP32-S3控制板,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,待测,TBD
-PWR-003,左步进驱动器与电机,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,待测;4.0A为电机额定相电流,TBD
-PWR-004,右步进驱动器与电机,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,待测;4.0A为电机额定相电流,TBD
-PWR-005,2D激光雷达,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,待测,TBD
-PWR-006,USB摄像头,1,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,待测,TBD
-PWR-007,隔离板及辅助负载,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,待测,TBD
+PWR-001,RK3588无风扇工控盒(12V轨),1,12.0(缺24V转12V模块),1.0(估算),2.0(原配上限),12.0(估算),24.0(原配铭牌),0.90(目标),>=30,4A(12V侧建议),缺件预警待实测,HuntKey铭牌12V/2A
+PWR-002,ESP32-S3控制板(USB 5V),1,5.0,0.15(估算),0.50(估算),0.75(估算),2.5(估算),0.88(CR-D4080P参考),>=30,1A(支路建议),标称估算待实测,由CR-D4080P或USB供电
+PWR-003,左57一体化闭环步进电机(动力母线),1,24.0~29.2(8S LiFePO4),1.0(估算),2.5(母线估算;4A为绕组相电流),24.0(估算),64.0(估算),N/A(直连母线),>=30,与PWR-004共用10A~15A支路(急停后),标称估算待实测,PDF标24~55VDC;非相电流
+PWR-004,右57一体化闭环步进电机(动力母线),1,24.0~29.2(8S LiFePO4),1.0(估算),2.5(母线估算;4A为绕组相电流),24.0(估算),64.0(估算),N/A(直连母线),>=30,与PWR-003共用10A~15A支路(急停后),标称估算待实测,PDF标24~55VDC;非相电流
+PWR-005,2D激光雷达(USB 5V),1,5.0,0.35(估算),0.60(启动浪涌估算),1.75(估算),3.0(估算),0.88(参考),>=30,走USB HUB限流,标称估算待实测,RK3588 USB HUB 20min+稳定
+PWR-006,USB摄像头(USB 5V),1,5.0,0.20(估算),0.50(估算),1.0(估算),2.5(估算),0.88(参考),>=30,走USB HUB限流,标称估算待实测,待三设备并发实测
+PWR-007,HD-6N137-8N隔离板及辅助负载(5V),1,5.0,0.15(估算),0.20(参数图<=1W),0.75(估算),1.0(参数图上限),0.88(CR-D4080P参考),>=30,1A(支路建议),标称估算待实测,参数图工作功率1W以内
+PWR-008,整车总输入母线(25.6V 12Ah推荐),1,25.6(标称)/29.2(满充),2.8(估算约72W),7.5(估算约190W),72.0(估算),190.0(估算),N/A,>=25,总保险15A~20A(XT60后),标称估算待实测,须选XT60动力口;12Ah估算续航约3~4h待测

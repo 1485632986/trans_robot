@@ -97,5 +97,32 @@ class TestSafetySupervisor(unittest.TestCase):
         self.assertEqual(d.linear_x, 0.0)
 
 
+    def test_startup_arming_prevents_premature_stop_latch(self):
+        sup = SafetySupervisor(stop_dist_m=0.35, slowdown_dist_m=0.70, min_slowdown_ratio=0.30)
+        # 启动初期尚未连接 MCU 与雷达：恒输出零速、不触发 /mcu/stop、不锁存
+        sup.update_mcu_connected(False, 1.0)
+        d0 = sup.evaluate(0.4, 0.2, 1.05)
+        self.assertEqual(d0.zone, "arming")
+        self.assertFalse(d0.latched)
+        self.assertFalse(d0.trigger_mcu_stop)
+        self.assertEqual(d0.linear_x, 0.0)
+        self.assertEqual(d0.angular_z, 0.0)
+
+        # 首次同时收到 /scan 与 /mcu/connected=true 后进入armed 运行态
+        r, amin, inc = _make_scan(2.0)
+        sup.update_scan(r, amin, inc, 0.05, 10.0, 1.2)
+        sup.update_mcu_connected(True, 1.2)
+        d1 = sup.evaluate(0.4, 0.0, 1.25)
+        self.assertEqual(d1.zone, "clear")
+        self.assertAlmostEqual(d1.linear_x, 0.4, places=4)
+
+        # 进入运行态后再掉线必须立刻锁存并触发 /mcu/stop
+        sup.update_mcu_connected(False, 1.3)
+        d2 = sup.evaluate(0.4, 0.0, 1.35)
+        self.assertTrue(d2.latched)
+        self.assertTrue(d2.trigger_mcu_stop)
+        self.assertEqual(d2.reason, "mcu_disconnected")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

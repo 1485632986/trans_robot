@@ -1,11 +1,15 @@
 item_id,subsystem,part_name,manufacturer,model,specification,quantity,unit,supplier,unit_price_cny,status,notes
 HW-001,mechanical,底盘型材,TBD,3030欧标铝型材,差速底盘;长度及连接件TBD,TBD,套,TBD,TBD,待确认,依据机械图纸补齐
-HW-002,compute,上位机,TBD,RK3588,ROS 2与边缘视觉;具体板卡和内存TBD,1,台,TBD,TBD,基线,供电和散热待确认
-HW-003,control,下位机,正点原子,ATK-MWS3S,ESP32-S3;16MB Flash;8MB PSRAM,1,块,TBD,TBD,基线,核对实物版本与原理图
-HW-004,actuator,闭环步进电机,TBD,57系列,1.8度;4.0A;脉冲与方向控制,2,台,TBD,TBD,基线,驱动器独立选型;额定相电流不是电池输入电流
-HW-005,actuator,闭环步进驱动器,TBD,TBD,匹配电机;脉冲电平和供电TBD,2,台,TBD,TBD,待选型,确认报警与使能极性
-HW-006,sensor,2D激光雷达,TBD,TBD,USB-TTL CH340,1,台,TBD,TBD,基线,型号与串口参数待实测
-HW-007,sensor,USB摄像头,TBD,TBD,分辨率及帧率TBD,1,台,TBD,TBD,基线,核对USB带宽与供电
-HW-008,power,电源及降压模块,TBD,TBD,输入输出范围和额定功率TBD,TBD,套,TBD,TBD,待选型,不得按资料目录名称推断电气规格
-HW-009,safety,急停与保护器件,TBD,TBD,独立切断驱动能量;保险与保护TBD,1,套,TBD,TBD,待设计,评审后再上电
-HW-010,interface,脉冲隔离板,TBD,6N137相关模块,通道数电平和带宽TBD,TBD,块,TBD,TBD,待确认,依据实测确定是否采用
+HW-002,compute,上位机,TBD,RK3588无风扇工控盒,DC 12V输入(内正外负);原配HuntKey HKA02412020-021(12V 2A);LANx2/COMx2/KIO/USB,1,台,TBD,TBD,基线(已拍实物),禁止直插24V/25.6V电池;COM1/COM2电平待核验
+HW-003,control,下位机,正点原子,ATK-MWS3S,ESP32-S3;16MB Flash;8MB PSRAM;CH343 USB串口,1,块,TBD,TBD,台架验证通过,已烧录0.1.1-bench并在RK3588完成600s并发验证;GPIO待核对原理图
+HW-004,actuator,闭环步进电机(一体化),TBD,ISSI-57M-56(暂记),1.8度;4.0A/相;0.45Ω/相;1.3N·m;PDF标24~55VDC/5~24V控制,2,台,TBD,TBD,待到货核验,型号来自商品图;USB用途及真实编码器反馈待实物确认
+HW-005,actuator,闭环步进驱动器,一体化集成,随HW-004集成,PDF标PUL±/DIR±/EN±/ALM±;12针线色定义已归档,2,套,TBD,TBD,待到货核验,核对与实物一致后再通电;严禁将已发脉冲当作真实里程
+HW-006,sensor,2D激光雷达,TBD,TBD,USB-TTL CH340;230400 8N1;实测7Hz/600格,1,台,TBD,TBD,台架验证通过,RK3588方向符号已锁死;0.50m平板标定与装车xyz待补
+HW-007,sensor,USB摄像头,TBD,TBD,分辨率及帧率TBD,1,台,TBD,TBD,基线,核对USB带宽与HUB供电余量
+HW-008,power,DC-DC降压稳压模块(5V),开元电子,CR-D4080P,输入DC 7~38V;输出DC 5V;最大6A(30W),1,块,TBD,TBD,已归档待实测,原目录名DC-AC为历史误命名;仅用于5V总线(ESP32/隔离板/HUB辅电)
+HW-009,safety,急停与保护器件,TBD,TBD,独立硬件切断驱动24V/25.6V动力母线;总保险与支路保险TBD,1,套,TBD,TBD,待设计(必选),评审并实测切断回路后再允许电机带载上电
+HW-010,interface,高速光耦隔离转换板,TBD,HD-6N137-8N,8路;6N137;输入3.3~24V;输出NPN低电平;输出电压=供电电压;推荐<=1MHz,1,块,TBD,TBD,已归档待接线核验,仅用6路接5V供PUL/DIR/EN;禁止同时混接3.3V ALM回传
+HW-011,power,DC-DC降压稳压模块(12V),TBD,TBD(缺件),输入DC 18~36V(兼容8S满充29.2V);输出稳压12.0V;>=4A~5A(>=48W),1,块,TBD,TBD,缺件预警(必补),为RK3588工控盒供电;未补齐前禁止整车脱离市电适配器独立运行
+HW-012,interface,3.3V报警回传隔离/电平转换,TBD,TBD(缺件),将57电机ALM信号隔离转换为ESP32-S3安全3.3V输入,1,套,TBD,TBD,缺件预警(必补),避免HD-6N137-8N的5V输出倒灌烧毁ESP32 GPIO
+HW-013,power,台架可调稳压电源,KUAIQU,SPPS-C3010,0~30.00V;0~10.00A;300W;带5V/2A USB与过流短路保护,1,台,TBD,TBD,已归档(台架工具),仅用于C2桌面限流上电调试;非车载电池
+HW-014,power,动力电池组,诺祥电子/星悦轩等(候选),25.6V 12Ah(推荐),8S2P磷酸铁锂;持续20A;XT60+DC5.5x2.1;满充约29.2V,1,组,TBD,TBD,待到货确认,另有6Ah/24V细圆口等候选;严禁DC5.5x2.1细口直带双电机峰值电流

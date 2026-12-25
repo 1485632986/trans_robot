@@ -64,6 +64,9 @@ class SafetySupervisor:
         self.latched: bool = False
         self.latch_reason: str = ""
         self._stop_sent_for_latch: bool = False
+        # 启动防死锁：在首次同时收到 /scan 与 /mcu/connected=true 之前保持 arming 零速，
+        # 不提前发送 /mcu/stop 毒化 mcu_bridge_node 初始握手。
+        self._armed: bool = False
 
     def update_scan(
         self,
@@ -109,16 +112,33 @@ class SafetySupervisor:
             self._stop_sent_for_latch = False
 
     def clear_latch(self) -> None:
-        """仅在人工显式恢复且链路健康时调用，解除安全锁存。"""
+        """仅在人工显式恢复时调用：解除锁存并重新进入 arming 待命期（等待雷达与 MCU 重新就绪，期间恒零速）。"""
         self.latched = False
         self.latch_reason = ""
         self._stop_sent_for_latch = False
+        self._armed = False
 
     def evaluate(self, linear_x: float, angular_z: float, now_mono: float) -> SafetyDecision:
         """结合链路健康与前向障碍距离，输出安全限幅后的速度与急停触发标志。"""
         now = float(now_mono)
         v = float(linear_x) if math.isfinite(linear_x) else 0.0
         w = float(angular_z) if math.isfinite(angular_z) else 0.0
+
+        # 0) 启动待命期：未首次就绪前恒输出零速且不提前触发 /mcu/stop
+        if not self._armed:
+            if self.last_scan_mono is not None and self.mcu_connected and not self.latched:
+                self._armed = True
+            elif not self.latched:
+                reason = "waiting_scan" if self.last_scan_mono is None else "waiting_mcu_handshake"
+                return SafetyDecision(
+                    linear_x=0.0,
+                    angular_z=0.0,
+                    zone="arming",
+                    front_min_m=self.front_min_m,
+                    trigger_mcu_stop=False,
+                    reason=reason,
+                    latched=False,
+                )
 
         # 1) 链路超时或 MCU 失联守卫：触发锁存并请求发送 /mcu/stop
         if self.last_scan_mono is None or (now - self.last_scan_mono) > self.scan_timeout_s:

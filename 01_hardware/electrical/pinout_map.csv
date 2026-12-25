@@ -1,10 +1,11 @@
 signal_id,signal_name,source_device,source_pin,destination_device,destination_pin,direction,logic_level_v,active_level,isolation,connector,cable_color,status,notes
-SIG-001,MCU_TX,ESP32-S3,TBD,RK3588串口适配器,RX,MCU_to_host,TBD,N/A,TBD,TBD,TBD,待确认,先核对电平再接线
-SIG-002,MCU_RX,RK3588串口适配器,TX,ESP32-S3,TBD,host_to_MCU,TBD,N/A,TBD,TBD,TBD,待确认,串口适配器与雷达CH340须区分
-SIG-003,LEFT_PULSE,ESP32-S3,TBD,左步进驱动器,PUL,output,TBD,TBD,TBD,TBD,TBD,待确认,脉宽和最高频率按驱动器规格
-SIG-004,LEFT_DIR,ESP32-S3,TBD,左步进驱动器,DIR,output,TBD,TBD,TBD,TBD,TBD,待确认,方向建立时间待确认
-SIG-005,RIGHT_PULSE,ESP32-S3,TBD,右步进驱动器,PUL,output,TBD,TBD,TBD,TBD,TBD,待确认,不得套用未核验的GPIO
-SIG-006,RIGHT_DIR,ESP32-S3,TBD,右步进驱动器,DIR,output,TBD,TBD,TBD,TBD,TBD,待确认,方向极性待台架验证
-SIG-007,DRIVER_ENABLE,ESP32-S3,TBD,两路步进驱动器,ENA,output,TBD,TBD,TBD,TBD,TBD,待设计,复位和掉电状态必须保持禁能
-SIG-008,DRIVER_ALARM,步进驱动器,ALM,ESP32-S3,TBD,input,TBD,TBD,TBD,TBD,TBD,待设计,按左右独立采集评审
-SIG-009,ESTOP_FEEDBACK,急停回路,TBD,ESP32-S3,TBD,input,TBD,TBD,TBD,TBD,TBD,待设计,反馈不能代替独立硬件切断
+SIG-001,MCU_TX,ESP32-S3,USB-CH343(暂用)/UART待定,RK3588边缘盒,USB-HUB(/dev/inspection_mcu),MCU_to_host,3.3(板载USB转串口),N/A,无(共地USB),USB数据线,N/A,台架验证通过,RK3588 600s长稳通过;115200 8N1
+SIG-002,MCU_RX,RK3588边缘盒,USB-HUB(/dev/inspection_mcu),ESP32-S3,USB-CH343(暂用)/UART待定,host_to_MCU,3.3(板载USB转串口),N/A,无(共地USB),USB数据线,N/A,台架验证通过,禁止与雷达CH340混用路径
+SIG-003,LEFT_PULSE,ESP32-S3,GPIO_TBD(避开启动绑带脚),HD-6N137-8N->左57电机,IN1->OUT1->PUL-/PUL+接5V公共端,output,3.3->5.0(NPN低电平),上升/下降沿按实物确认,6N137高速光耦,12针插头,绿(PUL+)/黄(PUL-),待实物核验,线色来自57电机PDF未核对实物
+SIG-004,LEFT_DIR,ESP32-S3,GPIO_TBD,HD-6N137-8N->左57电机,IN2->OUT2->DIR-/DIR+接5V公共端,output,3.3->5.0(NPN低电平),按实测轮向确认,6N137高速光耦,12针插头,紫(DIR+)/黑(DIR-),待实物核验,换向须先过零再切DIR
+SIG-005,RIGHT_PULSE,ESP32-S3,GPIO_TBD,HD-6N137-8N->右57电机,IN4->OUT4->PUL-/PUL+接5V公共端,output,3.3->5.0(NPN低电平),上升/下降沿按实物确认,6N137高速光耦,12针插头,绿(PUL+)/黄(PUL-),待实物核验,注意左右电机镜像装向方向相反
+SIG-006,RIGHT_DIR,ESP32-S3,GPIO_TBD,HD-6N137-8N->右57电机,IN5->OUT5->DIR-/DIR+接5V公共端,output,3.3->5.0(NPN低电平),按实测轮向确认,6N137高速光耦,12针插头,紫(DIR+)/黑(DIR-),待实物核验,严禁套用未经核验的GPIO
+SIG-007,DRIVER_ENABLE,ESP32-S3,GPIO_TBD,HD-6N137-8N->两路57电机,IN3/IN6->OUT3/OUT6->EN-,output,3.3->5.0(NPN低电平),默认复位禁能(极性待测),6N137高速光耦,12针插头,浅蓝(EN+)/深蓝(EN-),待实物核验,上电/MCU复位期间必须默认禁能
+SIG-008,DRIVER_ALARM_L_R,左右57电机,ALM+/ALM-,独立3.3V隔离->ESP32-S3,GPIO_TBD(独立两路),input,待确认(严禁5V直灌3.3V),待确认,需独立3.3V光耦/分压(缺件),12针插头,棕(ALM+)/灰(ALM-),缺件待设计,不可共用5V供电的HD-6N137-8N输出
+SIG-009,ESTOP_FEEDBACK,物理急停辅助触点,常闭触点,ESP32-S3,GPIO_TBD(低有效上拉),input,3.3,急停拍下断开/变高,无源干接点/光耦,急停端子,待定,待设计,主触点必须硬件切断电机24V母线
+SIG-010,MOTOR_PWR_24V,电池XT60->总保险->急停开关,V+/V-,左右57电机,双V+/双V-端子,power,24.0~29.2VDC,N/A,N/A,XT60+压接端子,红/橙(V+);黑(V-),待到货核验,PDF标4线并接(2正2负)承载电流
