@@ -2,8 +2,8 @@ item_id,subsystem,part_name,manufacturer,model,specification,quantity,unit,suppl
 HW-001,mechanical,底盘型材,TBD,3030欧标铝型材,差速底盘;长度及连接件TBD,TBD,套,TBD,TBD,待确认,依据机械图纸补齐
 HW-002,compute,上位机,TBD,RK3588无风扇工控盒,DC 12V输入(内正外负);原配HuntKey HKA02412020-021(12V 2A);LANx2/COMx2/KIO/USB,1,台,TBD,TBD,基线(已拍实物),禁止直插24V/25.6V电池;COM1/COM2电平待核验
 HW-003,control,下位机,正点原子,ATK-MWS3S,ESP32-S3;16MB Flash;8MB PSRAM;CH343 USB串口,1,块,TBD,TBD,台架验证通过,已烧录0.1.1-bench并在RK3588完成600s并发验证;GPIO待核对原理图
-HW-004,actuator,闭环步进电机(一体化),TBD,ISSI-57M-56(暂记),1.8度;4.0A/相;0.45Ω/相;1.3N·m;PDF标24~55VDC/5~24V控制,2,台,TBD,TBD,待到货核验,型号来自商品图;USB用途及真实编码器反馈待实物确认
-HW-005,actuator,闭环步进驱动器,一体化集成,随HW-004集成,PDF标PUL±/DIR±/EN±/ALM±;12针线色定义已归档,2,套,TBD,TBD,待到货核验,核对与实物一致后再通电;严禁将已发脉冲当作真实里程
+HW-004,actuator,闭环步进电机(一体化),TBD,DLW57-56 / ISS1-57,1.8度;4.0A/相;1.3N·m;实物丝印24~50VDC/5~24V控制/10针端子;出厂1600细分/5.9A峰值,2,台,TBD,TBD,已到货待限流上电,样本S/N:202612220075;实物与旧12针PDF端子排列不同;USB用途及真实编码器反馈待确认
+HW-005,actuator,闭环步进驱动器,一体化集成,随HW-004集成,实物10针:1-2 PU±/3-4 DR±/5-6 EN±/7-8 AM±/9 V-/10 V+;SW1~SW6拨码,2,套,TBD,TBD,已到货待限流上电,严格按背面丝印接线(9脚V-/10脚V+接反必烧);严禁将已发脉冲当作真实里程
 HW-006,sensor,2D激光雷达,TBD,TBD,USB-TTL CH340;230400 8N1;实测7Hz/600格,1,台,TBD,TBD,台架验证通过,RK3588方向符号已锁死;0.50m平板标定与装车xyz待补
 HW-007,sensor,USB摄像头,TBD,TBD,分辨率及帧率TBD,1,台,TBD,TBD,基线,核对USB带宽与HUB供电余量
 HW-008,power,DC-DC降压稳压模块(5V),开元电子,CR-D4080P,输入DC 7~38V;输出DC 5V;最大6A(30W),1,块,TBD,TBD,已归档待实测,原目录名DC-AC为历史误命名;仅用于5V总线(ESP32/隔离板/HUB辅电)
