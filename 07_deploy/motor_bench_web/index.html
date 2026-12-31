@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RK3588 · 57 闭环步进电机台架调试台</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #2f81f7;
+      --ok: #2ea043;
+      --warn: #d29922;
+      --danger: #f85149;
+      --danger-bg: #3d1214;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #0b0f14;
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .title-group h1 { margin: 0; font-size: 18px; }
+    .title-group .sub { font-size: 12px; color: var(--muted); }
+    .status-badges { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--panel);
+    }
+    .badge.ok { border-color: var(--ok); color: #56d364; }
+    .badge.warn { border-color: var(--warn); color: #e3b341; }
+    .badge.danger { border-color: var(--danger); color: #ff7b72; background: var(--danger-bg); }
+    .estop-bar { display: flex; gap: 8px; }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      background: #21262d;
+      transition: background 0.15s, transform 0.05s;
+    }
+    button:hover:not(:disabled) { background: #30363d; }
+    button:active:not(:disabled) { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: #1f6feb; border-color: #388bfd; }
+    .btn-primary:hover:not(:disabled) { background: #388bfd; }
+    .btn-ok { background: #238636; border-color: #2ea043; }
+    .btn-ok:hover:not(:disabled) { background: #2ea043; }
+    .btn-estop {
+      background: #da3633;
+      border-color: #ff7b72;
+      color: #fff;
+      font-size: 14px;
+      padding: 8px 18px;
+      letter-spacing: 0.5px;
+    }
+    .btn-estop:hover:not(:disabled) { background: #f85149; }
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 16px 20px 36px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card.wide { grid-column: 1 / -1; }
+    .card h2 {
+      margin: 0;
+      font-size: 15px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .notice {
+      font-size: 12px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid #9e6a03;
+      background: rgba(187, 128, 9, 0.12);
+      color: #f0c674;
+    }
+    .notice.danger {
+      border-color: var(--danger);
+      background: rgba(248, 81, 73, 0.12);
+      color: #ffa198;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 120px; }
+    .field label { font-size: 12px; color: var(--muted); }
+    input[type="number"], select {
+      background: #0d1117;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 13px;
+      width: 100%;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .metric {
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .metric .k { font-size: 11px; color: var(--muted); }
+    .metric .v { font-size: 16px; font-weight: 700; margin-top: 2px; }
+    .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+    .presets button { font-size: 12px; padding: 5px 9px; }
+    .hold-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .hold-btn {
+      padding: 14px;
+      font-size: 14px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .hold-btn.active { background: #1f6feb; border-color: #79c0ff; }
+    .log-box {
+      background: #090c10;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      height: 220px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      white-space: pre-wrap;
+    }
+    .log-line { margin-bottom: 3px; }
+    .tag-ERR, .tag-ESTOP, .tag-WDG { color: #ff7b72; }
+    .tag-CONN, .tag-RX { color: #56d364; }
+    .tag-TX { color: #79c0ff; }
+    .tag-SYS, .tag-CFG, .tag-CLEAR { color: #d2a8ff; }
+    .checkbox-label { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-group">
+      <h1>RK3588 · 57 闭环步进电机台架调试台</h1>
+      <div class="sub">兼容 J57 (100 Hz 固定点动) &amp; S57 (梯形加减速可调速固件) · 自动 500ms 看门狗保护</div>
+    </div>
+    <div class="status-badges">
+      <span id="badgeConn" class="badge">未连接</span>
+      <span id="badgeFw" class="badge">固件: --</span>
+      <span id="badgeState" class="badge">状态: IDLE</span>
+    </div>
+    <div class="estop-bar">
+      <button id="btnStop" class="btn-estop" onclick="triggerStop()">⛔ 软件急停 STOP</button>
+      <button id="btnClear" onclick="clearFault()">🔄 清除锁存 CLEAR</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. 连接与安全 -->
+    <section class="card">
+      <h2>
+        <span>1. 串口连接与安全确认</span>
+        <button style="font-size:12px;padding:4px 8px;" onclick="refreshPorts()">刷新端口</button>
+      </h2>
+      <div class="row">
+        <div class="field">
+          <label>连接模式</label>
+          <select id="selBackend">
+            <option value="auto">真实串口（自动识别 J57 / S57）</option>
+            <option value="mock_s57">离线模拟 · S57 可调速固件（预览）</option>
+            <option value="mock_j57">离线模拟 · J57 点动固件（预览）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>串口设备（只读枚举）</label>
+          <select id="selPort"><option value="">自动匹配 CH343 (5D68165643)</option></select>
+        </div>
+      </div>
+      <label class="checkbox-label">
+        <input type="checkbox" id="chkSafe" />
+        <span>我已确认现场安全：首次连接前稳压电源 OUTPUT 已关、蘑菇头急停 S1 可随时拍下、手和线远离同步带轮与转轴。</span>
+      </label>
+      <div class="row">
+        <button id="btnConnect" class="btn-primary" onclick="connectMcu()">连接并握手</button>
+        <button id="btnDisconnect" onclick="disconnectMcu()">断开并释放串口</button>
+      </div>
+      <div id="errBanner" class="notice danger" style="display:none;"></div>
+    </section>
+
+    <!-- 2. 机械参数与功率/电流说明 -->
+    <section class="card">
+      <h2><span>2. 传动参数与功率/电流说明</span></h2>
+      <div class="notice">
+        <strong>功率与电流边界：</strong>当前 10 针 57 闭环电机仅接 PU/DR 脉冲线，<strong>输出电流/力矩由闭环驱动器随负载自调</strong>，上限由<strong>稳压电源物理限流面板</strong>决定（网页不可直接改驱动器电流，仅调节脉冲频率与加减速斜坡）。带同步带轮提速前请先完成 M3 急停与失联验证。
+      </div>
+      <div class="row">
+        <div class="field">
+          <label>电机拨码 (脉冲/圈)</label>
+          <input type="number" id="cfgPpr" value="7200" min="200" max="100000" step="200" onchange="syncFromHz(); saveConfig();" />
+        </div>
+        <div class="field">
+          <label>同步带传动比 (如 60/20=3)</label>
+          <input type="number" id="cfgRatio" value="3.0" min="0.1" max="100" step="0.1" onchange="syncFromHz(); saveConfig();" />
+        </div>
+        <div class="field">
+          <label>轮径半径 (m)</label>
+          <input type="number" id="cfgRadius" value="0.0625" min="0.01" max="1" step="0.0005" onchange="syncFromHz(); saveConfig();" />
+        </div>
+        <div class="field">
+          <label>电源物理限流记录 (A)</label>
+          <input type="number" id="cfgPsuA" value="2.0" min="0.1" max="30" step="0.1" onchange="saveConfig();" />
+        </div>
+      </div>
+      <div class="metrics">
+        <div class="metric"><div class="k">实时频率</div><div class="v" id="mCurHz">0 Hz</div></div>
+        <div class="metric"><div class="k">电机轴转速</div><div class="v" id="mMotorRpm">0.00 RPM</div></div>
+        <div class="metric"><div class="k">3:1 轮端转速</div><div class="v" id="mWheelRpm">0.00 RPM</div></div>
+        <div class="metric"><div class="k">名义线速度</div><div class="v" id="mLinear">0.000 m/s</div></div>
+      </div>
+    </section>
+
+    <!-- 3. S57 可调速控制面板 -->
+    <section class="card">
+      <h2><span>3. S57 可调速控制（带同步带轮推荐）</span></h2>
+      <div class="row">
+        <div class="field">
+          <label>脉冲频率 (Hz)</label>
+          <input type="number" id="inpHz" value="1800" min="10" max="12000" step="50" oninput="syncFromHz()" />
+        </div>
+        <div class="field">
+          <label>电机轴 RPM</label>
+          <input type="number" id="inpMotorRpm" value="15.0" min="0.1" max="200" step="0.5" oninput="syncFromMotorRpm()" />
+        </div>
+        <div class="field">
+          <label>轮端 RPM</label>
+          <input type="number" id="inpWheelRpm" value="5.0" min="0.05" max="100" step="0.2" oninput="syncFromWheelRpm()" />
+        </div>
+      </div>
+      <input type="range" id="rngHz" min="100" max="12000" step="100" value="1800" oninput="document.getElementById('inpHz').value=this.value; syncFromHz();" />
+      <div class="presets">
+        <button onclick="setPreset(100)">100 Hz (J57原速)</button>
+        <button onclick="setPreset(500)">500 Hz</button>
+        <button onclick="setPreset(1000)">1000 Hz</button>
+        <button onclick="setPreset(1800)">1800 Hz (轮5 RPM)</button>
+        <button onclick="setPreset(3600)">3600 Hz (轮10 RPM)</button>
+        <button onclick="setPreset(7200)">7200 Hz (轮20 RPM)</button>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label>加速斜坡 (Hz/s)</label>
+          <input type="number" id="inpAccel" value="4000" min="100" max="30000" step="200" />
+        </div>
+        <div class="field">
+          <label>安全频率上限 (Hz)</label>
+          <input type="number" id="inpMaxHz" value="12000" min="100" max="20000" step="500" />
+        </div>
+      </div>
+      <div class="hold-row">
+        <button id="btnHoldFwd" class="hold-btn btn-ok"
+          onmousedown="startHold(1)" onmouseup="stopHold()" onmouseleave="stopHold()"
+          ontouchstart="event.preventDefault(); startHold(1)" ontouchend="stopHold()">
+          ▶ 按住正向运行 (松手即停)
+        </button>
+        <button id="btnHoldRev" class="hold-btn btn-primary"
+          onmousedown="startHold(-1)" onmouseup="stopHold()" onmouseleave="stopHold()"
+          ontouchstart="event.preventDefault(); startHold(-1)" ontouchend="stopHold()">
+          ◀ 按住反向运行 (松手即停)
+        </button>
+      </div>
+      <div class="row">
+        <button id="btnRunFwd" onclick="startContinuous(1)">定速正向运行</button>
+        <button id="btnRunRev" onclick="startContinuous(-1)">定速反向运行</button>
+        <button id="btnSmoothStop" onclick="smoothStop()">平滑减速停止 (0 Hz)</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);">
+        提示：运行中页面每 200 ms 自动续传心跳；关闭页面、切后台或断网超过 500~800 ms 自动归零锁停。当前若板内仍是 J57 固件，需先刷入 <code>03_firmware/motor57_speed</code> 才可启用本区。
+      </div>
+    </section>
+
+    <!-- 4. J57 兼容点动面板 -->
+    <section class="card">
+      <h2><span>4. J57 兼容点动（当前板上 1.0-jog 固件可用）</span></h2>
+      <div style="font-size:12px;color:var(--muted);">
+        顺序安全联锁：连接后需先各完成一次 <code>a40</code> 与 <code>b40</code>，才会解锁 <code>a400</code> 与 <code>b400</code>（约 4 秒，理论 20° 裸轴 / 6.67° 轮端）。
+      </div>
+      <div class="row">
+        <button id="btnA40" onclick="runJ57('a40')">a40 (短正向)</button>
+        <button id="btnB40" onclick="runJ57('b40')">b40 (短反向)</button>
+        <button id="btnA400" onclick="runJ57('a400')">a400 (长正向)</button>
+        <button id="btnB400" onclick="runJ57('b400')">b400 (长反向)</button>
+      </div>
+      <div id="j57LockInfo" style="font-size:12px;color:var(--warn);">400 档状态：未解锁（需先完成 a40 与 b40）</div>
+    </section>
+
+    <!-- 5. 实时串口终端 -->
+    <section class="card wide">
+      <h2>
+        <span>5. 实时串口与状态日志</span>
+        <button style="font-size:12px;padding:4px 8px;" onclick="clearLogs()">清空日志</button>
+      </h2>
+      <div id="logBox" class="log-box"></div>
+    </section>
+  </main>
+
+  <script>
+    let latestStatus = null;
+    let heartbeatTimer = null;
+    let continuousRunning = false;
+    let holding = false;
+
+    function showError(msg) {
+      const el = document.getElementById('errBanner');
+      if (!msg) { el.style.display = 'none'; el.textContent = ''; return; }
+      el.style.display = 'block';
+      el.textContent = msg;
+    }
+
+    async function api(path, method = 'GET', body = null) {
+      const opts = { method, headers: {} };
+      if (body !== null) {
+        opts.headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(body);
+      }
+      const resp = await fetch(path, opts);
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || ('HTTP ' + resp.status));
+      }
+      return data;
+    }
+
+    function getParams() {
+      return {
+        ppr: Math.max(1, Number(document.getElementById('cfgPpr').value) || 7200),
+        ratio: Math.max(0.01, Number(document.getElementById('cfgRatio').value) || 3.0),
+        radius: Math.max(0.001, Number(document.getElementById('cfgRadius').value) || 0.0625),
+      };
+    }
+
+    function syncFromHz() {
+      const { ppr, ratio } = getParams();
+      const hz = Math.max(10, Number(document.getElementById('inpHz').value) || 100);
+      const mrpm = (hz * 60) / ppr;
+      const wrpm = mrpm / ratio;
+      document.getElementById('inpMotorRpm').value = mrpm.toFixed(2);
+      document.getElementById('inpWheelRpm').value = wrpm.toFixed(2);
+      document.getElementById('rngHz').value = Math.min(12000, Math.max(100, hz));
+    }
+
+    function syncFromMotorRpm() {
+      const { ppr, ratio } = getParams();
+      const mrpm = Math.max(0.05, Number(document.getElementById('inpMotorRpm').value) || 1);
+      const hz = Math.round((mrpm * ppr) / 60);
+      document.getElementById('inpHz').value = hz;
+      document.getElementById('inpWheelRpm').value = (mrpm / ratio).toFixed(2);
+      document.getElementById('rngHz').value = Math.min(12000, Math.max(100, hz));
+    }
+
+    function syncFromWheelRpm() {
+      const { ppr, ratio } = getParams();
+      const wrpm = Math.max(0.05, Number(document.getElementById('inpWheelRpm').value) || 1);
+      const mrpm = wrpm * ratio;
+      const hz = Math.round((mrpm * ppr) / 60);
+      document.getElementById('inpHz').value = hz;
+      document.getElementById('inpMotorRpm').value = mrpm.toFixed(2);
+      document.getElementById('rngHz').value = Math.min(12000, Math.max(100, hz));
+    }
+
+    function setPreset(hz) {
+      document.getElementById('inpHz').value = hz;
+      syncFromHz();
+    }
+
+    async function saveConfig() {
+      try {
+        await api('/api/config', 'POST', {
+          pulses_per_motor_rev: Number(document.getElementById('cfgPpr').value),
+          gear_ratio: Number(document.getElementById('cfgRatio').value),
+          wheel_radius_m: Number(document.getElementById('cfgRadius').value),
+          psu_current_limit_a: Number(document.getElementById('cfgPsuA').value),
+        });
+      } catch (e) { showError(e.message); }
+    }
+
+    async function refreshPorts() {
+      try {
+        const res = await api('/api/ports');
+        const sel = document.getElementById('selPort');
+        const prev = sel.value;
+        sel.innerHTML = '<option value="">自动匹配 CH343 (5D68165643)</option>';
+        for (const p of res.ports) {
+          const opt = document.createElement('option');
+          opt.value = p.device;
+          opt.textContent = `${p.device} · ${p.vid}:${p.pid} ${p.serial_number || ''} ${p.is_target_mcu ? '[推荐MCU]' : ''}`;
+          sel.appendChild(opt);
+        }
+        if (prev) sel.value = prev;
+      } catch (e) { showError(e.message); }
+    }
+
+    async function connectMcu() {
+      showError('');
+      try {
+        const res = await api('/api/connect', 'POST', {
+          backend: document.getElementById('selBackend').value,
+          port: document.getElementById('selPort').value,
+          power_off_confirmed: document.getElementById('chkSafe').checked,
+        });
+        renderStatus(res.status);
+      } catch (e) { showError(e.message); }
+    }
+
+    async function disconnectMcu() {
+      stopHeartbeat();
+      showError('');
+      try {
+        const res = await api('/api/disconnect', 'POST', {});
+        renderStatus(res.status);
+      } catch (e) { showError(e.message); }
+    }
+
+    async function triggerStop() {
+      stopHeartbeat();
+      holding = false;
+      continuousRunning = false;
+      showError('');
+      try {
+        const res = await api('/api/stop', 'POST', { reason: '点击网页一键软件急停' });
+        renderStatus(res.status);
+      } catch (e) { showError(e.message); }
+    }
+
+    async function clearFault() {
+      showError('');
+      try {
+        const res = await api('/api/clear', 'POST', {});
+        renderStatus(res.status);
+      } catch (e) { showError(e.message); }
+    }
+
+    async function runJ57(cmd) {
+      showError('');
+      try {
+        const res = await api('/api/j57/jog', 'POST', { cmd, wait: false });
+        renderStatus(res.status);
+      } catch (e) { showError(e.message); }
+    }
+
+    function startHeartbeat() {
+      if (heartbeatTimer) return;
+      heartbeatTimer = setInterval(async () => {
+        try {
+          await api('/api/s57/heartbeat', 'POST', {});
+        } catch (e) {
+          stopHeartbeat();
+        }
+      }, 200);
+    }
+
+    function stopHeartbeat() {
+      if (heartbeatTimer) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+      }
+    }
+
+    async function sendS57Speed(dir) {
+      showError('');
+      const hz = Math.abs(Number(document.getElementById('inpHz').value) || 0) * dir;
+      const accel = Number(document.getElementById('inpAccel').value) || 4000;
+      const maxHz = Number(document.getElementById('inpMaxHz').value) || 12000;
+      const res = await api('/api/s57/speed', 'POST', {
+        signed_hz: Math.round(hz),
+        accel_hz_s: Math.round(accel),
+        max_hz: Math.round(maxHz),
+      });
+      renderStatus(res.status);
+    }
+
+    async function startHold(dir) {
+      if (holding) return;
+      holding = true;
+      continuousRunning = false;
+      try {
+        await sendS57Speed(dir);
+        startHeartbeat();
+      } catch (e) {
+        holding = false;
+        showError(e.message);
+      }
+    }
+
+    async function stopHold() {
+      if (!holding) return;
+      holding = false;
+      stopHeartbeat();
+      try {
+        await sendS57Speed(0);
+      } catch (e) { showError(e.message); }
+    }
+
+    async function startContinuous(dir) {
+      holding = false;
+      continuousRunning = true;
+      try {
+        await sendS57Speed(dir);
+        startHeartbeat();
+      } catch (e) {
+        continuousRunning = false;
+        showError(e.message);
+      }
+    }
+
+    async function smoothStop() {
+      holding = false;
+      continuousRunning = false;
+      stopHeartbeat();
+      try {
+        await sendS57Speed(0);
+      } catch (e) { showError(e.message); }
+    }
+
+    async function clearLogs() {
+      try {
+        const res = await api('/api/logs/clear', 'POST', {});
+        renderStatus(res.status);
+      } catch (e) { showError(e.message); }
+    }
+
+    function renderStatus(st) {
+      latestStatus = st;
+      const bConn = document.getElementById('badgeConn');
+      bConn.textContent = st.connected ? `已连接 (${st.port})` : '未连接（串口空闲）';
+      bConn.className = 'badge ' + (st.connected ? 'ok' : '');
+
+      const bFw = document.getElementById('badgeFw');
+      bFw.textContent = '模式: ' + st.backend.toUpperCase();
+      bFw.className = 'badge ' + (st.backend.includes('s57') ? 'ok' : (st.backend.includes('j57') ? 'warn' : ''));
+
+      const bState = document.getElementById('badgeState');
+      bState.textContent = `状态: ${st.state}` + (st.fault !== 'NONE' ? ` (${st.fault})` : '');
+      bState.className = 'badge ' + (st.state === 'LATCHED' ? 'danger' : (st.state === 'RUN' || st.state === 'RUNNING' ? 'warn' : 'ok'));
+
+      document.getElementById('mCurHz').textContent = `${st.current_hz} Hz`;
+      document.getElementById('mMotorRpm').textContent = `${st.kinematics.motor_rpm.toFixed(2)} RPM`;
+      document.getElementById('mWheelRpm').textContent = `${st.kinematics.wheel_rpm.toFixed(2)} RPM`;
+      document.getElementById('mLinear').textContent = `${st.kinematics.linear_mps.toFixed(3)} m/s`;
+
+      const isJ57 = st.connected && (st.backend === 'j57' || st.backend === 'mock_j57') && st.state !== 'LATCHED';
+      document.getElementById('btnA40').disabled = !isJ57 || st.j57_busy;
+      document.getElementById('btnB40').disabled = !isJ57 || st.j57_busy;
+      document.getElementById('btnA400').disabled = !isJ57 || st.j57_busy || !st.j57_400_unlocked;
+      document.getElementById('btnB400').disabled = !isJ57 || st.j57_busy || !st.j57_400_unlocked;
+      document.getElementById('j57LockInfo').textContent = st.j57_400_unlocked
+        ? '400 档状态：已解锁（a40 / b40 均已完成）'
+        : `400 档状态：未解锁（已完成: ${st.j57_short_done.join(', ') || '无'}）`;
+
+      const isS57 = st.connected && (st.backend === 's57' || st.backend === 'mock_s57') && st.state !== 'LATCHED';
+      ['btnHoldFwd', 'btnHoldRev', 'btnRunFwd', 'btnRunRev', 'btnSmoothStop'].forEach(id => {
+        document.getElementById(id).disabled = !isS57;
+      });
+      document.getElementById('btnClear').disabled = !st.connected;
+
+      const logBox = document.getElementById('logBox');
+      const atBottom = logBox.scrollHeight - logBox.scrollTop - logBox.clientHeight < 30;
+      logBox.innerHTML = st.logs.map(l =>
+        `<div class="log-line"><span style="color:#6e7681">[${l.ts}]</span> <span class="tag-${l.tag}">[${l.tag}]</span> ${escapeHtml(l.msg)}</div>`
+      ).join('');
+      if (atBottom) logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    async function poll() {
+      try {
+        const res = await api('/api/status');
+        renderStatus(res.status);
+      } catch (e) {}
+    }
+
+    window.addEventListener('blur', () => {
+      if (holding) stopHold();
+    });
+    window.addEventListener('beforeunload', () => {
+      if (holding || continuousRunning) {
+        navigator.sendBeacon('/api/stop', JSON.stringify({ reason: '浏览器页面关闭自动急停' }));
+      }
+    });
+
+    syncFromHz();
+    refreshPorts();
+    poll();
+    setInterval(poll, 500);
+  </script>
+</body>
+</html>
