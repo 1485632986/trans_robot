@@ -112,6 +112,7 @@ class MotorBenchController:
         self._stop_event = threading.Event()
         self._last_frontend_beat = 0.0
         self._s57_active = False
+        self._s57_decel_until = 0.0
 
         self._config = {
             "pulses_per_motor_rev": 7200,
@@ -217,6 +218,7 @@ class MotorBenchController:
             self._j57_short_done.clear()
             self._j57_busy = False
             self._s57_active = False
+            self._s57_decel_until = 0.0
             self._current_hz = 0
             self._target_hz = 0
             self._state = "IDLE"
@@ -304,6 +306,7 @@ class MotorBenchController:
         with self._lock:
             self._stop_event.set()
             self._s57_active = False
+            self._s57_decel_until = 0.0
             if self._ser is not None:
                 try:
                     if self._backend == "s57":
@@ -359,6 +362,7 @@ class MotorBenchController:
         with self._lock:
             self._stop_event.set()
             self._s57_active = False
+            self._s57_decel_until = 0.0
             self._target_hz = 0
             self._current_hz = 0
             if self._connected:
@@ -384,6 +388,7 @@ class MotorBenchController:
                 raise RuntimeError("尚未连接设备")
             self._stop_event.clear()
             self._s57_active = False
+            self._s57_decel_until = 0.0
             self._target_hz = 0
             self._current_hz = 0
             if self._backend == "s57" and self._ser is not None:
@@ -519,11 +524,17 @@ class MotorBenchController:
                 raise ValueError(f"accel_hz_s 必须在 100 ~ {HARD_MAX_ACCEL} 之间")
             clamped_hz = max(-eff_max, min(eff_max, int(signed_hz)))
 
+            was_moving = (self._current_hz != 0) or (self._state in ("RUN", "DIR_WAIT"))
             self._max_hz = eff_max
             self._accel_hz_s = eff_accel
             self._target_hz = clamped_hz
             self._last_frontend_beat = time.monotonic()
             self._s57_active = clamped_hz != 0
+            if clamped_hz == 0 and was_moving and self._backend == "s57":
+                # 平滑减速至 0 Hz 期间持续发 PING，避免减速耗时超过 500 ms 误触发固件 WDG
+                self._s57_decel_until = time.monotonic() + 3.0
+            else:
+                self._s57_decel_until = 0.0
 
             if self._backend == "mock_s57":
                 self._current_hz = clamped_hz
@@ -556,7 +567,23 @@ class MotorBenchController:
             with self._lock:
                 if not self._connected or self._backend not in ("s57", "mock_s57"):
                     continue
-                if not self._s57_active or self._state == "LATCHED":
+                if self._state == "LATCHED":
+                    continue
+                if not self._s57_active:
+                    if self._s57_decel_until > 0.0 and self._backend == "s57" and self._ser is not None:
+                        if time.monotonic() > self._s57_decel_until:
+                            self._s57_decel_until = 0.0
+                            continue
+                        try:
+                            self._ser.write(b"PING\n")
+                            resp = self._ser.readline().decode("ascii", "replace").strip()
+                            if resp:
+                                self._parse_s57_status(resp)
+                            if self._state == "IDLE" and self._current_hz == 0:
+                                self._s57_decel_until = 0.0
+                        except Exception as exc:
+                            self._log("ERR", f"减速期 PING 异常: {exc}")
+                            self._s57_decel_until = 0.0
                     continue
                 elapsed = time.monotonic() - self._last_frontend_beat
                 if elapsed > self._frontend_watchdog_s:

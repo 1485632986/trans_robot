@@ -11,11 +11,12 @@
 ## RK3588 容器部署与管理
 
 ```sh
-# 启动（使用 RK3588 既有离线镜像，默认未连接串口）
+# 启动（使用 RK3588 既有离线镜像，支持 ESP32-S3 热插拔 ttyACM*，默认未连接串口）
 docker run -d --restart unless-stopped --name motor_bench_web --network host \
   -v /root/trans_robot:/repo:ro \
   -v /sys:/sys:ro \
-  --device /dev/ttyACM0:/dev/ttyACM0 \
+  -v /dev:/dev \
+  --device-cgroup-rule='c 166:* rmw' \
   trans-robot-lidar:slam-20261223 \
   python3 -u /repo/07_deploy/motor_bench_web/server.py --host 0.0.0.0 --port 8090
 
