@@ -1,5 +1,5 @@
 item_id,subsystem,part_name,manufacturer,model,specification,quantity,unit,supplier,unit_price_cny,status,notes
-HW-001,mechanical,底盘型材,TBD,3030欧标铝型材,差速底盘;长度及连接件TBD,TBD,套,TBD,TBD,待确认,依据机械图纸补齐
+HW-001,mechanical,底盘型材,TBD,欧标3030槽8,R02底框460×360;12根净长3.14m含4根立柱,1,套,TBD,TBD,型材按本单计入已购;机架待装,见mechanical/frame_r02/README.md及采购进度表;铝板与转接件分开核对
 HW-002,compute,上位机,TBD,RK3588无风扇工控盒,DC 12V输入(内正外负);原配HuntKey HKA02412020-021(12V 2A);LANx2/COMx2/KIO/USB,1,台,TBD,TBD,基线(已拍实物),禁止直插24V/25.6V电池;COM1/COM2电平待核验
 HW-003,control,下位机,正点原子,ATK-MWS3S,ESP32-S3;16MB Flash;8MB PSRAM;CH343 USB串口,1,块,TBD,TBD,台架验证通过,历史0.1.1-bench在RK3588完成600s并发;最近Windows实测J57单机GPIO4/5
 HW-004,actuator,闭环步进电机(一体化),TBD,DLW57-56 / ISS1-57,1.8度;4.0A/相;1.3N·m;实物丝印24~50VDC/5~24V控制/10针端子;R3被测台拨码7200脉冲每圈/5.9A峰值档,2,台,TBD,TBD,单台低速点动通过;第二台待测,样本S/N:202612220075;实物与旧12针PDF端子排列不同;USB用途及真实编码器反馈待确认

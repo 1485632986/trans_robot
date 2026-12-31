@@ -2,7 +2,7 @@
 
 面向 DIY 室内巡检机器人的轻量单仓工程，使用 V 模型管理需求、设计、集成和验收证据。项目目录位于 `trans_robot`，产品名称为 `diy-inspection-robot`。
 
-**[RK3588 / Gemini：57 电机调试交接](00_docs/07_motor57_rk3588_handoff.md)** · [R3 接线图](00_docs/datasheets/57电机/R3/pdf/ISS1-57-bench-wiring-R3.pdf) · [实测报告](08_verification/08_motor57_bench_report.md) · [共享进度板](00_docs/05_progress_board.md)
+**[Gemini 接手入口](GEMINI.md)** · [单机复测 M0～M6](00_docs/07_motor57_rk3588_handoff.md) · [底盘集成与离线回归](00_docs/08_rk3588_integration.md) · [R3 接线图](00_docs/datasheets/57电机/R3/pdf/ISS1-57-bench-wiring-R3.pdf) · [R02 机架](01_hardware/mechanical/frame_r02/README.md) · [进度板](00_docs/05_progress_board.md#motor57-handoff)
 
 Windows + ESP32-S3 已完成单台固定裸轴双向低速点动。板上最近一次实测为 J57，不能直接运行旧版 ROS 无电机串口桥。RK3588 点动、双轮与实车运动待验证。
 
@@ -17,7 +17,7 @@ Windows + ESP32-S3 已完成单台固定裸轴双向低速点动。板上最近�
 | 传感器 | 2D 激光雷达（USB-TTL CH340）、USB 摄像头 |
 | 开发环境 | Ubuntu 24.04、ROS 2 Jazzy、Gazebo Harmonic；ESP-IDF 5.5 系列 |
 
-供电电压、电机驱动器型号、轮径、轮距、减速比、GPIO、串口和雷达型号须按实物补齐。目录中的供应商 N16R8 开发板资料尚不能证明与 ATK-MWS3S 完全一致。RK3588 使用本模板时需提供兼容 Ubuntu 24.04 的 ARM64 宿主系统。
+已确认单台 [ISS1-57 实物与 10 针接口](00_docs/datasheets/57电机/README.md)，整车仍需逐台核对拨码、轮径、轮距、传动比、GPIO、使能与反馈。历史 RK3588 实测使用 Ubuntu 22.04 宿主和 ARM64 ROS 2 Jazzy 容器。
 
 ## 目录职责
 
@@ -53,7 +53,7 @@ make robot-down
 make clean
 ```
 
-仿真使用 Docker Engine / Docker Desktop 与 Compose v2，默认 `linux/amd64`，仅启动静态场景和 `/clock` 桥接；尚未接入可运动底盘和导航。机载部署在 RK3588 Linux ARM64 上执行，首次运行前按 `07_deploy/README.md` 配置设备标识。`robot-up` 当前仅发布机器人描述，不会控制电机。
+仿真使用 Docker Engine / Docker Desktop 与 Compose v2，默认 `linux/amd64`，主仓的静态场景和 [独立巡检仿真环境](06_simulation/README.md) 有不同的启动入口。机载部署在 RK3588 Linux ARM64 上执行，首次运行前按 `07_deploy/README.md` 配置设备标识。`robot-up` 当前仅发布机器人描述，不会控制电机。
 
 本机 ROS 构建需要先加载 Jazzy 环境及安装 colcon、ament_cmake、launch_ros、robot_state_publisher。固件使用 ESP-IDF 5.5.7；`flash-fw` 会执行实际烧录，必须先备份并显式指定 `PORT`。[ESP32-S3 无电机台架固件](03_firmware/mcu_base/README.md) 已完成 [Windows 串口实板验证](08_verification/05_mcu_bench_report.md)，只计算轮速目标，不配置电机输出或 PSRAM。
 

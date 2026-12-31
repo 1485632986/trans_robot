@@ -4,6 +4,8 @@
 
 > 给 Gemini 的首轮任务：先读本页、[实测报告](../08_verification/08_motor57_bench_report.md)和 [J57 说明](../03_firmware/motor57_jog/README.md)。只完成 M0 的离线检查与设备枚举，报告版本、端口、占用和阻塞项。先不打开串口、不刷板、不启动 ROS、不下发动作。现场确认断电后再单独做 M1。后续一次只做一个获准动作，记录程序应答和操作者观察，更新[共享进度板](05_progress_board.md#motor57-handoff)。
 
+M0 完成后，未接设备时可继续做 [M5、M6 离线开发与参数回归](08_rk3588_integration.md)。传动布置、设备位置与板料采购见 [R02 机架评审](../01_hardware/mechanical/frame_r02/README.md)。
+
 ## 1. 先区分两套固件
 
 | 固件 | 已有证据 | 接手规则 |
@@ -11,7 +13,7 @@
 | **J57 `1.0-jog`**，上次实机使用 | [源码与交互客户端](../03_firmware/motor57_jog/)；握手 `J57 xxxxxxxx IDLE`；可以实际发脉冲 | 本轮只用 `jog.py`。握手不证明固件镜像的哈希或接线正确。 |
 | [mcu_base](../03_firmware/mcu_base/README.md) `0.1.1-bench` | [旧 RK3588 双设备报告](../08_verification/06_rk3588_usb_hub_concurrency_report.md)，只计算目标 | H1～H4 中涉及 MCU 的 launch、并发、超时与 ROS 安全用例不能在 J57 上复用。旧结果不能证明实体电机能停。 |
 
-同一块 CH343 可以搭载不同固件。**无法识别时保持断电，先查板卡和最近一次烧录记录**；不要切换固件试错。ESP32 的 USB 数据线从 Windows 移到 RK3588，电机自身的 USB 留空。RK3588 使用独立的原配 12 V 电源，不能直接电机 24 V。
+同一块 CH343 可以搭载不同固件。**无法识别时保持断电，先查板卡和最近一次烧录记录**；不要切换固件试错。ESP32 的 USB 数据线从 Windows 移到 RK3588，电机自身的 USB 留空。RK3588 使用独立的原配 12 V 电源，不能直接接入电机的 24 V 电源。
 
 ## 2. R3 接线与图纸
 

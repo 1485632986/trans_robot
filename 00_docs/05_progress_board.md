@@ -6,6 +6,7 @@
 
 | 日期 | 事项 | 负责人 | 状态 | 产出 / 备注 |
 | --- | --- | --- | --- | --- |
+| 2026-12-31 | R02 机架、采购进度与整车联调交接 | Codex | 🚧 | [Gemini 入口](../GEMINI.md) · [底盘集成与离线回归](08_rk3588_integration.md) · [R02 评审](../01_hardware/mechanical/frame_r02/README.md) · [采购图例](datasheets/机械器材/outputs/01a2c65e-fd80-7db0-bc29-d4463013bbc2/R02-机架采购进度.xlsx)。已购 9 项、未购 3 项、待核对 5 项。J57 目标编译、主机 C 三组与 Python 23 项通过。待 RK3588 M0、机架试装、双轮与实测反馈 |
 | 2026-12-31 | 单台 ISS1-57 裸轴点动与 RK3588 交接 | Codex | 🚧 | [实测](../08_verification/08_motor57_bench_report.md) · [接手入口](#motor57-handoff)：Windows + J57 空载双向通过；RK3588 从 M0 开始，未验运动中急停、双轮或实际里程 |
 | 2026-12-25 | 双端实机部署与全链路验收闭环（RK3588 真机安全控制链 3/3 + ARM64 37/37 单测 + `192.168.3.189` 抓拍去重热部署与 `pose_source=odom` 巡检对比） | Gemini | ✅ | [追加实测报告](../08_verification/07_offline_and_sim_integration_report.md)：①同步更新 `bom.csv` & `c0_electrical_prefreeze.md`（登记已采购 `13–38V→12V 6A` 降压模块与朗泰沣 8S2P 30A 电池套装）；②优化 `mcu_bridge_node.py` `/mcu/connected` 10Hz 节流与 `test_safety_chain_ros.py` 单线程执行器，**RK3588 ARM64 容器 5 包编译 `7.30s`、全量 `37 passed in 8.85s`**（含 `test_lidar_ros` & `test_safety_chain_ros`）；③交付并在 RK3588 实机跑通 `08_verification/check_rk3588_live_safety_chain.py`（`--send-start`）**3/3 全绿**（真实前障 `0.232 m` 阻断前进并放行 `-0.15 m/s` 后退脱困至 `-22.037 rpm`、人工抢占 Nav2、强杀真雷达触发 `scan_timeout` 锁存真实 ESP32 进入 `stopped` 归零；`dmesg` 新增 0 行，`BOTH_PORTS_FREE`）；④将 `0827c8f` 的 `gateway/app/main.py` 与 `camera_streamer.py` 热部署至 `192.168.3.189` 重启生效，`check_mission_sim_e2e.py` 全绿且 `P01`（`8,513 B`, `53b01f83...`）/`P02`（`8,499 B`, `9da7f76f...`）SHA-256 严格独立；⑤`192.168.3.189` 受控验证 `pose_source=odom` 跑完 `P01→P04`（任务 `8851c4a4`, `62.58s`, 4 抓拍, `done`）并已复原默认 `ground_truth`。全仓门禁 `PASS`；剩余待办：桌面 `SPPS-C3010` 降压模块测压及 H5（电池/57 电机到货后实车闭环） |
 | 2026-12-25 | 仿真抓拍图哈希重复根因修复 + 远程 `origin/main` 推送（已由上行完成 `192.168.3.189` 热部署与 RK3588 实机验收闭环） | Gemini | ✅ | ①**抓拍防重复三件套**：[camera_streamer.py](../06_simulation/仿真环境/sim/src/sim_core/sim_core/camera_streamer.py) 订阅 `/sim/status`，在每张 JPEG 左上角叠加点位/位姿/时间戳 OSD 水印 + 写入标准 `COM(0xFFFE)` 元数据段 + 同目录 `.tmp` 原子 `os.replace()` 防半截读 + 到点抓拍同步刷新 `latest_visible.jpg`；[gateway/app/main.py](../06_simulation/仿真环境/gateway/app/main.py) `/api/v1/snapshot` 支持按 `point=Pxx` 返回最新抓拍并加 `Cache-Control: no-store`；[backends.py](../04_robot_ws/src/bot_mission/bot_mission/backends.py) 自动附带 `point` 查询参数；②**单测验证**：新增 `test_sim_snapshot_uniqueness.py`，在 `diy-inspection-robot/sim:dev` 容器内对两帧像素完全相同的纯灰画面验证 **SHA-256 严格唯一**（`P01=eb0c31ddb22e(4539B)` vs `P02=45f6f01266d7(4550B)`，Pillow 全解码通过、无 `.tmp` 残留），本机 19/19 与全仓门禁 `PASS`；③**已闭环**：已于本轮完成 `192.168.3.189` 热更新复测与 RK3588 安全链路实机部署调试 |
@@ -39,6 +40,8 @@
 ## 57 电机现场复测（2026-12-31）
 
 [Gemini 接手 M0～M6](07_motor57_rk3588_handoff.md) · [R3 接线 PDF](datasheets/57电机/R3/pdf/ISS1-57-bench-wiring-R3.pdf) · [J57 源码](../03_firmware/motor57_jog/) · [台架记录](../08_verification/08_motor57_bench_report.md)
+
+在 [M5、M6 集成说明](08_rk3588_integration.md) 里核对参数。R02 采用 20 齿带 60 齿，若电机为 7200 脉冲/圈，轮端理论为 21600 脉冲/圈。第二台拨码与装车方向未确认。不要直接套用运动核心默认的 3200 脉冲/圈。
 
 从裸轴端看，A400 顺时针、B400 逆时针；本台拨码 7200 脉冲/圈，未量角。下一步先做 RK3588 离线检查和设备枚举，获现场断电确认后再做空闲握手。下方 12 月 24 日的 `0.1.1-bench` 是历史配置，**不能对 J57 运行旧 ROS 串口用例**。
 

@@ -22,41 +22,48 @@ description: >-
 
 ## 1. 硬件拓扑、设备别名与操作边界
 
-- **USB HUB 固定映射**（已在 RK3588 安装 `07_deploy/udev/99-inspection-robot.rules`）：
+- **USB HUB 历史映射**（已在 RK3588 安装 `07_deploy/udev/99-inspection-robot.rules`）：
   - 雷达：`/dev/inspection_lidar -> /dev/ttyUSB0`（CH340 `1a86:7523`，物理口 `KERNELS=="5-1.4.1"`，230400 8N1）；
   - MCU：`/dev/inspection_mcu -> /dev/ttyACM0`（ESP32-S3，历史 H1～H4 使用 `0.1.1-bench`，CH343 `1a86:55d3`，序列号 `5D68165643`，115200 8N1）。
 - **宿主机安全红线**：
   - 严禁触碰宿主机无关业务容器（如 `charming_clarke`、`wukong-single-dwk-v1.3-nginxfix-entry`）；
-  - 每次实机测试**前后**必须核对 `ls -l /dev/inspection_lidar /dev/inspection_mcu`、`fuser /dev/ttyUSB0 /dev/ttyACM0`（确认 `BOTH_PORTS_FREE`）以及 `dmesg | wc -l`（核对测试期间 0 新增 USB 断连、复位、过流或重枚举日志）；
-  - 测试容器一律使用 `--rm --network none`，结束后清理 RK3588 `/tmp/` 临时目录；
+  - 每次实机测试**前后**必须核对 `ls -l /dev/inspection_lidar /dev/inspection_mcu`、按当前别名解析出的真实路径执行 `fuser -v`，核对测试期间新增的 USB 断连、复位、过流或重枚举日志。设备缺失或权限不足须记录，不能写成端口空闲；
+  - 测试容器一律使用 `--rm --network none`，结束后仅清理本次创建的临时文件，保留测试报告；
   - SSH 凭据仅通过私密渠道在临时进程内存中传递，**绝不写入任何仓库文件、脚本、日志或 Git 提交**。
 
 ## 2. 离线 ARM64 容器构建与三项标准实机验证
 
-复用 RK3588 已备好的离线镜像 `trans-robot-lidar:slam-20261223`：
+无设备构建先按 [底盘集成与离线回归](../../../00_docs/08_rk3588_integration.md) 在容器内完成。下方流程会打开串口，只用于现场确认已恢复 `0.1.1-bench`、断开电机和控制排针且设备空闲的 H1～H4 复测。J57 单机验证始终走 M0～M6。主机从仓库根目录执行，以下用例在同一个容器内逐项运行，先停止上一项再启动下一项。
 
 ```sh
-docker run --rm --network none \
+report_dir=$(mktemp -d /tmp/rk-bench.XXXXXXXX) || exit 1
+printf 'Report directory: %s\n' "$report_dir"
+docker run --pull=never --rm --network none -it \
   --device /dev/inspection_lidar:/dev/inspection_lidar \
   --device /dev/inspection_mcu:/dev/inspection_mcu \
-  -v /tmp/rk_bench:/work \
-  trans-robot-lidar:slam-20261223 bash -lc '
-    source /opt/ros/jazzy/setup.bash
-    cd /work/ws && colcon build --packages-select bot_description bot_driver bot_bringup
-    source install/setup.bash
-    pytest -q src/bot_driver/test/test_lidar.py src/bot_driver/test/test_lidar_ros.py src/bot_driver/test/test_mcu_bridge.py
-  '
+  -v "$PWD:/repo:ro" -v "$report_dir:/work" \
+  trans-robot-lidar:slam-20261223 bash
+```
+
+进入容器后从只读源码构建。构建或识别失败即停止本轮实板流程。
+
+```sh
+source /opt/ros/jazzy/setup.bash
+cd /tmp && colcon build --base-paths /repo/04_robot_ws/src \
+  --packages-select bot_description bot_driver bot_bringup bot_nav bot_mission &&
+  source /tmp/install/setup.bash &&
+  python3 /repo/08_verification/check_mcu_bench.py --port /dev/inspection_mcu
 ```
 
 1. **H3 Launch 实机验收**：
    - `ros2 launch bot_driver dual_bench.launch.py`：验证 `/scan`、`/mcu/status`、`/mcu/connected` 均有输出并优雅退出；
    - `ros2 launch bot_bringup robot.launch.py enable_lidar:=true enable_mcu:=true`：额外验证 `/tf_static` 发布 `base_link -> laser_link`。
 2. **H2 实板异常、急停锁存与防伪造里程计验收**：
-   - 执行 `python3 /work/check_mcu_safety_and_odom_guard.py --mcu-port /dev/inspection_mcu --report-out /work/h2_safety_report.json`；
+   - 执行 `python3 /repo/08_verification/check_mcu_safety_and_odom_guard.py --mcu-port /dev/inspection_mcu --report-out /work/h2_safety_report.json`；
    - 必须通过 Case A（`feedback_valid=false` 时 `odom_node` 输出 0 帧 `/odom` 与 0 帧动态 TF）、Case B（`/mcu/stop` 锁存 `stopped_latched=true` 拒收 `/cmd_vel` 直至 `/mcu/resume`）、Case C（`SIGKILL` 进程树触发 MCU 500ms 超时归零且重启不恢复旧速度）。
 3. **H1/H4 双节点长稳并发验收**：
-   - 执行 `python3 /work/check_dual_device_concurrency.py --lidar-port /dev/inspection_lidar --mcu-port /dev/inspection_mcu --duration 600 --preview-cmd --scan-ndjson-out /work/scan_600s.ndjson --report-out /work/h4_600s_report.json`；
-   - 验收底线：`crc_errors=0`、`dropped=0`、`ack_rejected=0`、`ack_timeouts=0`、`forged_feedback_seen=false`、`dmesg` 新增 0 行。
+   - 执行 `python3 /repo/08_verification/check_dual_device_concurrency.py --lidar-port /dev/inspection_lidar --mcu-port /dev/inspection_mcu --duration 600 --preview-cmd --scan-ndjson-out /work/scan_600s.ndjson --report-out /work/h4_600s_report.json`；
+   - 验收底线：`crc_errors=0`、`dropped=0`、`ack_rejected=0`、`ack_timeouts=0`、`forged_feedback_seen=false`、无新增 USB 异常日志。
 
 ## 3. 代码与门禁关键注意事项
 
