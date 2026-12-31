@@ -4,7 +4,7 @@
 
 **[Gemini 接手入口](GEMINI.md)** · [单机复测 M0～M6](00_docs/07_motor57_rk3588_handoff.md) · [底盘集成与离线回归](00_docs/08_rk3588_integration.md) · [R3 接线图](00_docs/datasheets/57电机/R3/pdf/ISS1-57-bench-wiring-R3.pdf) · [R02 机架](01_hardware/mechanical/frame_r02/README.md) · [进度板](00_docs/05_progress_board.md#motor57-handoff)
 
-Windows + ESP32-S3 已完成单台固定裸轴双向低速点动。板上最近一次实测为 J57，不能直接运行旧版 ROS 无电机串口桥。RK3588 点动、双轮与实车运动待验证。
+此前 Windows 与 RK3588 已完成 J57 单台固定裸轴双向低速点动。2026-12-31 最近一次烧录记录为 [S57 `1.0-speed`：Windows 编译、烧录与空板自检 4/4 通过](08_verification/10_motor57_speed_flash_report.md)，收尾 IDLE/NONE/HZ=0、COM5 已释放。S57 接回 RK3588、动态急停、带载提速、双轮与实车运动待验证；旧版 ROS 无电机串口用例仅适用于 `0.1.1-bench`。
 
 ## 硬件与软件基线
 

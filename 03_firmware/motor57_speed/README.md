@@ -4,6 +4,7 @@
 
 - **硬件接线**：完全沿用 R3 单台台架接线（UART0 `115200 8N1`，`GPIO4 = PU`，`GPIO5 = DR`）。
 - **不破坏现有验收**：未改动 `03_firmware/motor57_jog/` 受 `SHA256SUMS.txt` 保护的原版文件，也未修改 `0.1.1-bench`。
+- **2026-12-31 实测**：[Windows 编译、烧录与空板自检报告](../../08_verification/10_motor57_speed_flash_report.md)：主机 C11、ESP-IDF 5.5.7 构建、Flash 双读备份、应用写入与独立 verify、四项协议自检全部通过，收尾 `IDLE/NONE/HZ=0/TGT=0`、COM5 已释放。接回 RK3588、GPIO 波形、电机动态急停与带载提速仍待验。
 
 ## 1. 为什么需要本固件（7200 脉冲/圈 + 3:1 同步带轮换算）
 

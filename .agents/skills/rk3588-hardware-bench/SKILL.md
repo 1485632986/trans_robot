@@ -7,7 +7,7 @@ description: >-
   launch/safety/anti-forged-odometry checks, and host cleanup guardrails.
   Use when deploying or verifying bot_driver/bot_bringup on RK3588, testing
   lidar+MCU concurrency, validating MCU stop-latch/timeout/odom guards, or
-  checking USB HUB stability, or handing off the J57 single-motor bench.
+  checking USB HUB stability, or handing off the J57/S57 single-motor bench.
 ---
 
 # RK3588 双设备台架开发与实机验证指南
@@ -16,9 +16,9 @@ description: >-
 
 ## 0. 先确认板上应用（2026-12-31）
 
-**本板最近一次实测为会输出脉冲的 J57。** 57 电机调试从 [RK3588 单机交接 M0](../../../00_docs/07_motor57_rk3588_handoff.md) 和 [R3 实测报告](../../../08_verification/08_motor57_bench_report.md) 开始。核对设备和占用后，等现场确认动力关闭再做空闲握手。不要凭 CH343 设备名判断固件。
+**本板最近一次记录为 Windows 已烧录 S57 `1.0-speed` 并通过四项空板自检。** 见 [S57 烧录与空板报告](../../../08_verification/10_motor57_speed_flash_report.md)，收尾 IDLE/NONE/HZ=0/TGT=0、COM5 已释放；S57 接回 RK3588、动态急停与带载提速尚未验证。此前 J57 已通过 [RK3588 M0～M2](../../../08_verification/09_rk3588_motor57_m0_report.md)。57 电机调试从 [RK3588 单机交接](../../../00_docs/07_motor57_rk3588_handoff.md) 开始，换主机后重新核对设备和占用，等现场确认动力关闭再做空闲握手。不要凭 CH343 设备名判断固件。
 
-下文涉及 MCU 的 ROS 启动、H1～H4、心跳和恢复规则仅适用于 `0.1.1-bench` 无电机配置。**J57 或未知固件不得运行这些实板用例、启动串口桥或自动刷板**。J57 的 S1 只切动力，MCU 不知道急停已按下。没有实测反馈仍禁止发布里程计。
+下文涉及 MCU 的 ROS 启动、H1～H4、心跳和恢复规则仅适用于 `0.1.1-bench` 无电机配置。**J57、S57 或未知固件不得运行这些实板用例、启动串口桥或自动刷板**。当前 R3 的 S1 只切动力，MCU 不知道急停已按下。没有实测反馈仍禁止发布里程计。
 
 ## 1. 硬件拓扑、设备别名与操作边界
 
@@ -33,7 +33,7 @@ description: >-
 
 ## 2. 离线 ARM64 容器构建与三项标准实机验证
 
-无设备构建先按 [底盘集成与离线回归](../../../00_docs/08_rk3588_integration.md) 在容器内完成。下方流程会打开串口，只用于现场确认已恢复 `0.1.1-bench`、断开电机和控制排针且设备空闲的 H1～H4 复测。J57 单机验证始终走 M0～M6。主机从仓库根目录执行，以下用例在同一个容器内逐项运行，先停止上一项再启动下一项。
+无设备构建先按 [底盘集成与离线回归](../../../00_docs/08_rk3588_integration.md) 在容器内完成。下方流程会打开串口，只用于现场确认已恢复 `0.1.1-bench`、断开电机和控制排针且设备空闲的 H1～H4 复测。J57/S57 单机验证始终走 M0～M6。主机从仓库根目录执行，以下用例在同一个容器内逐项运行，先停止上一项再启动下一项。
 
 ```sh
 report_dir=$(mktemp -d /tmp/rk-bench.XXXXXXXX) || exit 1
