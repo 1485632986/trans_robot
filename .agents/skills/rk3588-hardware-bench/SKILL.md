@@ -7,18 +7,24 @@ description: >-
   launch/safety/anti-forged-odometry checks, and host cleanup guardrails.
   Use when deploying or verifying bot_driver/bot_bringup on RK3588, testing
   lidar+MCU concurrency, validating MCU stop-latch/timeout/odom guards, or
-  checking USB HUB stability.
+  checking USB HUB stability, or handing off the J57 single-motor bench.
 ---
 
 # RK3588 双设备台架开发与实机验证指南
 
 用于 `trans_robot` 在 RK3588（`192.168.3.177`）上执行雷达 + ESP32-S3 双设备实机构建、联调与长稳验收。
 
+## 0. 先确认板上应用（2026-12-31）
+
+**本板最近一次实测为会输出脉冲的 J57。** 57 电机调试从 [RK3588 单机交接 M0](../../../00_docs/07_motor57_rk3588_handoff.md) 和 [R3 实测报告](../../../08_verification/08_motor57_bench_report.md) 开始。核对设备和占用后，等现场确认动力关闭再做空闲握手。不要凭 CH343 设备名判断固件。
+
+下文涉及 MCU 的 ROS 启动、H1～H4、心跳和恢复规则仅适用于 `0.1.1-bench` 无电机配置。**J57 或未知固件不得运行这些实板用例、启动串口桥或自动刷板**。J57 的 S1 只切动力，MCU 不知道急停已按下。没有实测反馈仍禁止发布里程计。
+
 ## 1. 硬件拓扑、设备别名与操作边界
 
 - **USB HUB 固定映射**（已在 RK3588 安装 `07_deploy/udev/99-inspection-robot.rules`）：
   - 雷达：`/dev/inspection_lidar -> /dev/ttyUSB0`（CH340 `1a86:7523`，物理口 `KERNELS=="5-1.4.1"`，230400 8N1）；
-  - MCU：`/dev/inspection_mcu -> /dev/ttyACM0`（ESP32-S3 `0.1.1-bench`，CH343 `1a86:55d3`，序列号 `5D68165643`，115200 8N1）。
+  - MCU：`/dev/inspection_mcu -> /dev/ttyACM0`（ESP32-S3，历史 H1～H4 使用 `0.1.1-bench`，CH343 `1a86:55d3`，序列号 `5D68165643`，115200 8N1）。
 - **宿主机安全红线**：
   - 严禁触碰宿主机无关业务容器（如 `charming_clarke`、`wukong-single-dwk-v1.3-nginxfix-entry`）；
   - 每次实机测试**前后**必须核对 `ls -l /dev/inspection_lidar /dev/inspection_mcu`、`fuser /dev/ttyUSB0 /dev/ttyACM0`（确认 `BOTH_PORTS_FREE`）以及 `dmesg | wc -l`（核对测试期间 0 新增 USB 断连、复位、过流或重枚举日志）；

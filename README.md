@@ -2,7 +2,9 @@
 
 面向 DIY 室内巡检机器人的轻量单仓工程，使用 V 模型管理需求、设计、集成和验收证据。项目目录位于 `trans_robot`，产品名称为 `diy-inspection-robot`。
 
-当前状态：工程骨架。ROS 包、ESP-IDF 启动程序、无头仿真和部署入口已建立；电机驱动、导航、视觉、MQTT 和自动巡检尚待实现。检查表中的“未执行”不代表测试通过。
+**[RK3588 / Gemini：57 电机调试交接](00_docs/07_motor57_rk3588_handoff.md)** · [R3 接线图](00_docs/datasheets/57电机/R3/pdf/ISS1-57-bench-wiring-R3.pdf) · [实测报告](08_verification/08_motor57_bench_report.md) · [共享进度板](00_docs/05_progress_board.md)
+
+Windows + ESP32-S3 已完成单台固定裸轴双向低速点动。板上最近一次实测为 J57，不能直接运行旧版 ROS 无电机串口桥。RK3588 点动、双轮与实车运动待验证。
 
 ## 硬件与软件基线
 
