@@ -62,6 +62,14 @@ static int8_t rpm_to_dir(double rpm, double deadband_rpm)
     return 0;
 }
 
+static int8_t apply_dir_invert(int8_t dir, bool invert)
+{
+    if (dir == 0 || !invert) {
+        return dir;
+    }
+    return (int8_t)(-dir);
+}
+
 void motion_default_config(motion_config_t *cfg)
 {
     if (cfg == NULL) {
@@ -71,10 +79,34 @@ void motion_default_config(motion_config_t *cfg)
     cfg->wheel_separation_m = 0.350;
     cfg->steps_per_rev = 200u;
     cfg->microsteps = 16u;
+    cfg->gear_ratio = 1.0;
     cfg->max_rpm = 120.0;
+    cfg->max_step_hz = MOTION_HARD_MAX_STEP_HZ;
     cfg->max_accel_rpm_s = 60.0;
     cfg->max_decel_rpm_s = 120.0;
     cfg->deadband_rpm = 0.25;
+    cfg->left_dir_invert = false;
+    cfg->right_dir_invert = false;
+}
+
+void motion_r02_candidate_config(motion_config_t *cfg)
+{
+    if (cfg == NULL) {
+        return;
+    }
+    /* R02 候选参数：7200 脉冲/电机圈 × 3:1（60T/20T）同步带 = 21,600 脉冲/轮圈（1 RPM = 360 Hz） */
+    cfg->wheel_radius_m = 0.0625;
+    cfg->wheel_separation_m = 0.409;
+    cfg->steps_per_rev = 7200u;
+    cfg->microsteps = 1u;
+    cfg->gear_ratio = 3.0;
+    cfg->max_rpm = 33.3333;
+    cfg->max_step_hz = 12000u;
+    cfg->max_accel_rpm_s = 20.0;
+    cfg->max_decel_rpm_s = 40.0;
+    cfg->deadband_rpm = 0.20;
+    cfg->left_dir_invert = false;
+    cfg->right_dir_invert = true;
 }
 
 bool motion_init(motion_ctrl_t *ctrl, const motion_config_t *cfg)
@@ -84,6 +116,8 @@ bool motion_init(motion_ctrl_t *ctrl, const motion_config_t *cfg)
     }
     if (cfg->wheel_radius_m <= 0.0 || cfg->wheel_separation_m <= 0.0 ||
         cfg->steps_per_rev == 0u || cfg->microsteps == 0u ||
+        !isfinite(cfg->gear_ratio) || cfg->gear_ratio <= 0.0 ||
+        cfg->max_step_hz > MOTION_HARD_MAX_STEP_HZ ||
         cfg->max_rpm <= 0.0 || cfg->max_accel_rpm_s <= 0.0 || cfg->max_decel_rpm_s <= 0.0) {
         return false;
     }
@@ -121,10 +155,17 @@ uint32_t motion_rpm_to_step_hz(const motion_config_t *cfg, double abs_rpm)
     if (cfg == NULL || !isfinite(abs_rpm) || abs_rpm <= 0.0) {
         return 0u;
     }
-    double pulses_per_rev = (double)cfg->steps_per_rev * (double)cfg->microsteps;
-    double hz = (abs_rpm / 60.0) * pulses_per_rev;
+    double gear = (isfinite(cfg->gear_ratio) && cfg->gear_ratio > 0.0) ? cfg->gear_ratio : 1.0;
+    double pulses_per_wheel_rev = (double)cfg->steps_per_rev * (double)cfg->microsteps * gear;
+    double hz = (abs_rpm / 60.0) * pulses_per_wheel_rev;
     if (hz < 0.5) {
         return 0u;
+    }
+    uint32_t eff_max = (cfg->max_step_hz > 0u && cfg->max_step_hz <= MOTION_HARD_MAX_STEP_HZ)
+                           ? cfg->max_step_hz
+                           : MOTION_HARD_MAX_STEP_HZ;
+    if (hz >= (double)eff_max) {
+        return eff_max;
     }
     return (uint32_t)llround(hz);
 }
@@ -190,10 +231,12 @@ void motion_step(motion_ctrl_t *ctrl,
     out->driver_enable = true;
     out->left_rpm = ctrl->cur_left_rpm;
     out->right_rpm = ctrl->cur_right_rpm;
-    out->left_dir = rpm_to_dir(ctrl->cur_left_rpm, ctrl->cfg.deadband_rpm);
-    out->right_dir = rpm_to_dir(ctrl->cur_right_rpm, ctrl->cfg.deadband_rpm);
-    out->left_step_hz = (out->left_dir == 0) ? 0u : motion_rpm_to_step_hz(&ctrl->cfg, fabs(ctrl->cur_left_rpm));
-    out->right_step_hz = (out->right_dir == 0) ? 0u : motion_rpm_to_step_hz(&ctrl->cfg, fabs(ctrl->cur_right_rpm));
+    int8_t raw_left_dir = rpm_to_dir(ctrl->cur_left_rpm, ctrl->cfg.deadband_rpm);
+    int8_t raw_right_dir = rpm_to_dir(ctrl->cur_right_rpm, ctrl->cfg.deadband_rpm);
+    out->left_dir = apply_dir_invert(raw_left_dir, ctrl->cfg.left_dir_invert);
+    out->right_dir = apply_dir_invert(raw_right_dir, ctrl->cfg.right_dir_invert);
+    out->left_step_hz = (raw_left_dir == 0) ? 0u : motion_rpm_to_step_hz(&ctrl->cfg, fabs(ctrl->cur_left_rpm));
+    out->right_step_hz = (raw_right_dir == 0) ? 0u : motion_rpm_to_step_hz(&ctrl->cfg, fabs(ctrl->cur_right_rpm));
     out->fault = ctrl->fault;
     out->fault_latched = ctrl->fault_latched;
 }

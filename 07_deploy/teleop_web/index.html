@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RK3588 · 巡检机器人一体化调试控制台</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #2f81f7;
+      --ok: #2ea043;
+      --warn: #d29922;
+      --danger: #f85149;
+      --danger-bg: #3d1214;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    header {
+      position: sticky; top: 0; z-index: 20; background: #0b0f14; border-bottom: 1px solid var(--border);
+      padding: 12px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .title-group h1 { margin: 0; font-size: 18px; }
+    .title-group .sub { font-size: 12px; color: var(--muted); }
+    .tabs {
+      display: flex; gap: 8px; padding: 12px 20px 0; max-width: 1280px; margin: 0 auto; border-bottom: 1px solid var(--border);
+    }
+    .tab-btn {
+      padding: 10px 18px; border: 1px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0;
+      background: transparent; color: var(--muted); font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--panel); color: var(--text); border-color: var(--border); border-bottom: 2px solid var(--accent);
+    }
+    .tab-pane { display: none; max-width: 1280px; margin: 0 auto; padding: 16px 20px 36px; }
+    .tab-pane.active { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--border); background: var(--panel); }
+    .badge.ok { border-color: var(--ok); color: #56d364; }
+    .badge.warn { border-color: var(--warn); color: #e3b341; }
+    .badge.danger { border-color: var(--danger); color: #ff7b72; background: var(--danger-bg); }
+    button {
+      cursor: pointer; border: 1px solid var(--border); border-radius: 6px; padding: 8px 14px;
+      font-size: 13px; font-weight: 600; color: var(--text); background: #21262d; user-select: none; -webkit-user-select: none;
+    }
+    button:hover:not(:disabled) { background: #30363d; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: #1f6feb; border-color: #388bfd; }
+    .btn-primary:hover:not(:disabled) { background: #388bfd; }
+    .btn-ok { background: #238636; border-color: #2ea043; }
+    .btn-ok:hover:not(:disabled) { background: #2ea043; }
+    .btn-estop { background: #da3633; border-color: #ff7b72; color: #fff; font-size: 14px; padding: 8px 18px; }
+    .btn-estop:hover:not(:disabled) { background: #f85149; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .card.wide { grid-column: 1 / -1; }
+    .card h2 { margin: 0; font-size: 15px; border-bottom: 1px solid var(--border); padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    .dpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 320px; margin: 4px auto; width: 100%; }
+    .dpad button { padding: 14px 8px; font-size: 14px; }
+    .metrics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .metrics-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .metric { background: #0d1117; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+    .metric .k { font-size: 11px; color: var(--muted); }
+    .metric .v { font-size: 16px; font-weight: 700; margin-top: 2px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 120px; }
+    .field label { font-size: 12px; color: var(--muted); }
+    input[type="number"], select { background: #0d1117; border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 7px 10px; font-size: 13px; width: 100%; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .notice { font-size: 12px; padding: 10px 12px; border-radius: 6px; border: 1px solid #9e6a03; background: rgba(187,128,9,0.12); color: #f0c674; }
+    .notice.danger { border-color: var(--danger); background: rgba(248,81,73,0.12); color: #ffa198; }
+    .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+    .presets button { font-size: 12px; padding: 5px 9px; }
+    .hold-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .hold-btn { padding: 13px; font-size: 14px; }
+    .log-box { background: #090c10; border: 1px solid var(--border); border-radius: 6px; padding: 10px; height: 210px; overflow-y: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; white-space: pre-wrap; }
+    .tag-ERR, .tag-ESTOP, .tag-WDG { color: #ff7b72; }
+    .tag-CONN, .tag-RX { color: #56d364; }
+    .tag-TX { color: #79c0ff; }
+    .tag-SYS, .tag-CFG, .tag-CLEAR { color: #d2a8ff; }
+    .checkbox-label { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-group">
+      <h1>RK3588 · 巡检机器人一体化调试控制台（:8091）</h1>
+      <div class="sub">整合 ROS 2 <code>/cmd_vel</code> 双轮遥控与雷达避障 + 57 电机单轴台架调试（J57 / S57）</div>
+    </div>
+    <div class="badges">
+      <span id="gTeleopBadge" class="badge">遥控: --</span>
+      <span id="gMotorBadge" class="badge">台架串口: 未连接</span>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn-estop" onclick="globalStop()">⛔ 全局急停 STOP</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button id="tabBtnTeleop" class="tab-btn active" onclick="switchTab('teleop')">🚗 ROS 2 /cmd_vel 双轮遥控与避障</button>
+    <button id="tabBtnMotor" class="tab-btn" onclick="switchTab('motor')">⚙️ 57 电机单轴台架调试（原 8090）</button>
+  </nav>
+
+  <!-- ==================== TAB 1: /cmd_vel 双轮遥控 ==================== -->
+  <main id="paneTeleop" class="tab-pane active">
+    <section class="card">
+      <h2>
+        <span>1. 双轮方向遥控（Deadman 按住行驶）</span>
+        <button class="btn-ok" style="padding:5px 10px;font-size:12px;" onclick="tResume()">🔄 恢复 /mcu/resume</button>
+      </h2>
+      <div class="dpad">
+        <div></div>
+        <button onmousedown="tHold(1,0)" onmouseup="tRelease()" onmouseleave="tRelease()" ontouchstart="event.preventDefault();tHold(1,0)" ontouchend="tRelease()">▲ 前进 (W)</button>
+        <div></div>
+        <button onmousedown="tHold(0,1)" onmouseup="tRelease()" onmouseleave="tRelease()" ontouchstart="event.preventDefault();tHold(0,1)" ontouchend="tRelease()">◀ 左转 (A)</button>
+        <button class="btn-estop" onclick="tStop()">停 (Space)</button>
+        <button onmousedown="tHold(0,-1)" onmouseup="tRelease()" onmouseleave="tRelease()" ontouchstart="event.preventDefault();tHold(0,-1)" ontouchend="tRelease()">▶ 右转 (D)</button>
+        <div></div>
+        <button onmousedown="tHold(-1,0)" onmouseup="tRelease()" onmouseleave="tRelease()" ontouchstart="event.preventDefault();tHold(-1,0)" ontouchend="tRelease()">▼ 后退 (S)</button>
+        <div></div>
+      </div>
+      <div class="field">
+        <label>目标线速度：<strong id="tVLabel" style="color:var(--text);">0.15</strong> m/s（上限 0.50）</label>
+        <input id="tRngV" type="range" min="0.05" max="0.50" step="0.05" value="0.15" oninput="document.getElementById('tVLabel').textContent=Number(this.value).toFixed(2)" />
+      </div>
+      <div class="field">
+        <label>目标角速度：<strong id="tWLabel" style="color:var(--text);">0.40</strong> rad/s（上限 1.00）</label>
+        <input id="tRngW" type="range" min="0.10" max="1.00" step="0.10" value="0.40" oninput="document.getElementById('tWLabel').textContent=Number(this.value).toFixed(2)" />
+      </div>
+      <div id="tSimObsBox" class="field" style="display:none;border-top:1px solid var(--border);padding-top:10px;">
+        <label>🧪 [Mock 模拟] 虚拟前障距离：<strong id="tObsSimLabel" style="color:var(--warn);">1.25</strong> m（&lt;0.35 m 自动阻断前进、放行后退脱困）</label>
+        <input id="tRngObs" type="range" min="0.15" max="2.00" step="0.05" value="1.25" oninput="setMockObstacle(this.value)" />
+      </div>
+      <div id="tErr" class="notice danger" style="display:none;"></div>
+    </section>
+
+    <section class="card">
+      <h2><span>2. R02 双轮差速预览与 2D 雷达避障状态</span></h2>
+      <div class="metrics">
+        <div class="metric"><div class="k">下发线速度</div><div class="v" id="tLin">0.00 m/s</div></div>
+        <div class="metric"><div class="k">下发角速度</div><div class="v" id="tAng">0.00 rad/s</div></div>
+        <div class="metric"><div class="k">左轮换算 (7200×3)</div><div class="v" id="tLeftHz">0 Hz / 0 RPM</div></div>
+        <div class="metric"><div class="k">右轮换算 (7200×3)</div><div class="v" id="tRightHz">0 Hz / 0 RPM</div></div>
+        <div class="metric"><div class="k">前方 ±30° 最近障碍</div><div class="v" id="tObs">--</div></div>
+        <div class="metric"><div class="k">底盘状态 / 话题</div><div class="v" id="tState" style="font-size:13px;">--</div></div>
+      </div>
+      <div id="tObsWarn" class="notice danger" style="display:none;">
+        ⛔ <strong>前方近障拦截已生效</strong>（&lt;0.35 m）：前进指令已被自动阻断，允许按「▼ 后退 (S)」脱困！
+      </div>
+      <div class="notice">
+        <strong>工作机制：</strong>本面板松手立即发 <code>0</code> 且后端内置 <code>600 ms</code> 看门狗自动归零；切至 <code>--mode ros</code> 接入 <code>safety_control.launch.py</code> 后直接控制双轮 <code>0.2.0-chassis</code> 与 2D 雷达实机避障。
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== TAB 2: 57 单电机台架调试（原 8090 完整集成） ==================== -->
+  <main id="paneMotor" class="tab-pane">
+    <section class="card">
+      <h2>
+        <span>1. 串口连接与安全确认</span>
+        <div style="display:flex;gap:6px;">
+          <button style="font-size:12px;padding:4px 8px;" onclick="mRefreshPorts()">刷新端口</button>
+          <button style="font-size:12px;padding:4px 8px;" onclick="mClear()">🔄 CLEAR</button>
+        </div>
+      </h2>
+      <div class="row">
+        <div class="field">
+          <label>连接模式</label>
+          <select id="mSelBackend">
+            <option value="auto">真实串口（自动识别 J57 / S57）</option>
+            <option value="mock_s57">离线模拟 · S57 可调速固件（预览）</option>
+            <option value="mock_j57">离线模拟 · J57 点动固件（预览）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>串口设备（只读枚举，支持热插拔）</label>
+          <select id="mSelPort"><option value="">自动匹配 CH343 (5D68165643)</option></select>
+        </div>
+      </div>
+      <label class="checkbox-label">
+        <input type="checkbox" id="mChkSafe" />
+        <span>我已确认现场安全：首次连接前稳压电源 OUTPUT 已关、蘑菇头急停 S1 可随时拍下、手和线远离同步带轮与转轴。</span>
+      </label>
+      <div class="row">
+        <button class="btn-primary" onclick="mConnect()">连接并握手</button>
+        <button onclick="mDisconnect()">断开并释放串口</button>
+        <button class="btn-estop" style="padding:7px 12px;font-size:13px;" onclick="mStop()">⛔ 台架急停</button>
+      </div>
+      <div id="mErr" class="notice danger" style="display:none;"></div>
+    </section>
+
+    <section class="card">
+      <h2><span>2. 传动参数与实时换算</span></h2>
+      <div class="notice">
+        <strong>功率与电流边界：</strong>当前 57 闭环电机仅接 PU/DR，输出电流由闭环驱动器自调，上限由<strong>稳压电源面板物理限流</strong>决定；网页精确调节频率与加减速斜坡。
+      </div>
+      <div class="row">
+        <div class="field"><label>电机拨码 (脉冲/圈)</label><input type="number" id="mCfgPpr" value="7200" min="200" max="100000" step="200" onchange="mSyncFromHz(); mSaveConfig();" /></div>
+        <div class="field"><label>同步带比 (60/20=3)</label><input type="number" id="mCfgRatio" value="3.0" min="0.1" max="100" step="0.1" onchange="mSyncFromHz(); mSaveConfig();" /></div>
+        <div class="field"><label>轮径半径 (m)</label><input type="number" id="mCfgRadius" value="0.0625" min="0.01" max="1" step="0.0005" onchange="mSyncFromHz(); mSaveConfig();" /></div>
+        <div class="field"><label>电源限流记录 (A)</label><input type="number" id="mCfgPsuA" value="2.0" min="0.1" max="30" step="0.1" onchange="mSaveConfig();" /></div>
+      </div>
+      <div class="metrics-4">
+        <div class="metric"><div class="k">实时频率</div><div class="v" id="mCurHz">0 Hz</div></div>
+        <div class="metric"><div class="k">电机轴 RPM</div><div class="v" id="mMotorRpm">0.00</div></div>
+        <div class="metric"><div class="k">3:1 轮端 RPM</div><div class="v" id="mWheelRpm">0.00</div></div>
+        <div class="metric"><div class="k">名义线速</div><div class="v" id="mLinear">0.000 m/s</div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span>3. S57 可调速控制（带 3:1 同步带轮）</span></h2>
+      <div class="row">
+        <div class="field"><label>脉冲频率 (Hz)</label><input type="number" id="mInpHz" value="1800" min="10" max="12000" step="50" oninput="mSyncFromHz()" /></div>
+        <div class="field"><label>电机轴 RPM</label><input type="number" id="mInpMotorRpm" value="15.0" min="0.1" max="200" step="0.5" oninput="mSyncFromMotorRpm()" /></div>
+        <div class="field"><label>轮端 RPM</label><input type="number" id="mInpWheelRpm" value="5.0" min="0.05" max="100" step="0.2" oninput="mSyncFromWheelRpm()" /></div>
+      </div>
+      <input type="range" id="mRngHz" min="100" max="12000" step="100" value="1800" oninput="document.getElementById('mInpHz').value=this.value; mSyncFromHz();" />
+      <div class="presets">
+        <button onclick="mPreset(100)">100 Hz</button>
+        <button onclick="mPreset(500)">500 Hz</button>
+        <button onclick="mPreset(1000)">1000 Hz</button>
+        <button onclick="mPreset(1800)">1800 Hz (轮5 RPM)</button>
+        <button onclick="mPreset(3600)">3600 Hz (轮10 RPM)</button>
+        <button onclick="mPreset(7200)">7200 Hz (轮20 RPM)</button>
+      </div>
+      <div class="row">
+        <div class="field"><label>加速斜坡 (Hz/s)</label><input type="number" id="mInpAccel" value="4000" min="100" max="30000" step="200" /></div>
+        <div class="field"><label>频率上限 (Hz)</label><input type="number" id="mInpMaxHz" value="12000" min="100" max="20000" step="500" /></div>
+      </div>
+      <div class="hold-row">
+        <button id="mHoldFwd" class="hold-btn btn-ok" onmousedown="mStartHold(1)" onmouseup="mStopHold()" onmouseleave="mStopHold()" ontouchstart="event.preventDefault();mStartHold(1)" ontouchend="mStopHold()">▶ 按住正向 (松手停)</button>
+        <button id="mHoldRev" class="hold-btn btn-primary" onmousedown="mStartHold(-1)" onmouseup="mStopHold()" onmouseleave="mStopHold()" ontouchstart="event.preventDefault();mStartHold(-1)" ontouchend="mStopHold()">◀ 按住反向 (松手停)</button>
+      </div>
+      <div class="row">
+        <button id="mRunFwd" onclick="mStartCont(1)">定速正向运行</button>
+        <button id="mRunRev" onclick="mStartCont(-1)">定速反向运行</button>
+        <button id="mSmoothStop" onclick="mSmoothStop()">平滑减速停止 (0 Hz)</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span>4. J57 兼容点动（顺序联锁）</span></h2>
+      <div class="row">
+        <button id="mA40" onclick="mRunJ57('a40')">a40 (短正)</button>
+        <button id="mB40" onclick="mRunJ57('b40')">b40 (短反)</button>
+        <button id="mA400" onclick="mRunJ57('a400')">a400 (长正)</button>
+        <button id="mB400" onclick="mRunJ57('b400')">b400 (长反)</button>
+      </div>
+      <div id="mJ57Info" style="font-size:12px;color:var(--warn);">400 档状态：未解锁</div>
+    </section>
+
+    <section class="card wide">
+      <h2>
+        <span>5. 台架实时串口日志</span>
+        <button style="font-size:12px;padding:4px 8px;" onclick="mClearLogs()">清空日志</button>
+      </h2>
+      <div id="mLogBox" class="log-box"></div>
+    </section>
+  </main>
+
+  <script>
+    let currentTab = 'teleop';
+    let tActiveDir = null, tTimer = null;
+    let mHbTimer = null, mHolding = false, mCont = false;
+
+    function switchTab(name) {
+      currentTab = name;
+      document.getElementById('tabBtnTeleop').classList.toggle('active', name === 'teleop');
+      document.getElementById('tabBtnMotor').classList.toggle('active', name === 'motor');
+      document.getElementById('paneTeleop').classList.toggle('active', name === 'teleop');
+      document.getElementById('paneMotor').classList.toggle('active', name === 'motor');
+    }
+
+    async function api(path, method = 'GET', body = null) {
+      const opts = { method, headers: {} };
+      if (body !== null) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+      const r = await fetch(path, opts);
+      const d = await r.json();
+      if (!r.ok || !d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+      return d;
+    }
+
+    async function globalStop() {
+      await tStop();
+      try { await mStop(); } catch (e) {}
+    }
+
+    /* -------- Tab 1: Teleop -------- */
+    function tShowErr(msg) {
+      const el = document.getElementById('tErr');
+      el.style.display = msg ? 'block' : 'none';
+      el.textContent = msg || '';
+    }
+    async function tPush() {
+      if (!tActiveDir) return;
+      const v = Number(document.getElementById('tRngV').value) * tActiveDir[0];
+      const w = Number(document.getElementById('tRngW').value) * tActiveDir[1];
+      try { tShowErr(''); renderTeleop((await api('/api/cmd_vel', 'POST', { linear_mps: v, angular_rps: w })).status); }
+      catch (e) { tShowErr(e.message); tRelease(); }
+    }
+    function tHold(vs, ws) { tActiveDir = [vs, ws]; tPush(); if (!tTimer) tTimer = setInterval(tPush, 150); }
+    async function tRelease() {
+      tActiveDir = null; if (tTimer) { clearInterval(tTimer); tTimer = null; }
+      try { renderTeleop((await api('/api/cmd_vel', 'POST', { linear_mps: 0, angular_rps: 0 })).status); } catch (e) {}
+    }
+    async function tStop() {
+      tActiveDir = null; if (tTimer) { clearInterval(tTimer); tTimer = null; }
+      try { tShowErr(''); renderTeleop((await api('/api/stop', 'POST', { reason: 'web_stop' })).status); } catch (e) { tShowErr(e.message); }
+    }
+    async function tResume() {
+      try { tShowErr(''); renderTeleop((await api('/api/resume', 'POST', { reason: 'web_resume' })).status); } catch (e) { tShowErr(e.message); }
+    }
+    async function setMockObstacle(val) {
+      document.getElementById('tObsSimLabel').textContent = Number(val).toFixed(2);
+      try { renderTeleop((await api('/api/sim/obstacle', 'POST', { distance_m: Number(val) })).status); } catch (e) {}
+    }
+    function renderTeleop(st) {
+      const b = document.getElementById('gTeleopBadge');
+      b.textContent = `遥控(${st.mode.toUpperCase()}): ${st.estop_latched ? 'ESTOP' : st.mcu_state.toUpperCase()}`;
+      b.className = 'badge ' + (st.estop_latched ? 'danger' : (st.obstacle_blocked ? 'warn' : 'ok'));
+      document.getElementById('tLin').textContent = st.linear_mps.toFixed(2) + ' m/s';
+      document.getElementById('tAng').textContent = st.angular_rps.toFixed(2) + ' rad/s';
+      document.getElementById('tLeftHz').textContent = `${st.r02_preview.left_hz} Hz / ${st.r02_preview.left_rpm} RPM`;
+      document.getElementById('tRightHz').textContent = `${st.r02_preview.right_hz} Hz / ${st.r02_preview.right_rpm} RPM`;
+      const obsEl = document.getElementById('tObs');
+      obsEl.textContent = st.front_obstacle_m === null ? '无扫描' : (st.front_obstacle_m.toFixed(2) + ' m');
+      obsEl.style.color = (st.front_obstacle_m !== null && st.front_obstacle_m < st.obstacle_stop_m) ? '#ff7b72' : '#56d364';
+      document.getElementById('tState').textContent = `${st.mcu_mode} · ${st.cmd_topic}`;
+      document.getElementById('tObsWarn').style.display = st.obstacle_blocked ? 'block' : 'none';
+      document.getElementById('tSimObsBox').style.display = st.mode === 'mock' ? 'flex' : 'none';
+    }
+
+    /* -------- Tab 2: Motor Bench -------- */
+    function mShowErr(msg) {
+      const el = document.getElementById('mErr');
+      el.style.display = msg ? 'block' : 'none';
+      el.textContent = msg || '';
+    }
+    function mParams() {
+      return {
+        ppr: Math.max(1, Number(document.getElementById('mCfgPpr').value) || 7200),
+        ratio: Math.max(0.01, Number(document.getElementById('mCfgRatio').value) || 3.0),
+      };
+    }
+    function mSyncFromHz() {
+      const { ppr, ratio } = mParams();
+      const hz = Math.max(10, Number(document.getElementById('mInpHz').value) || 100);
+      const mrpm = (hz * 60) / ppr;
+      document.getElementById('mInpMotorRpm').value = mrpm.toFixed(2);
+      document.getElementById('mInpWheelRpm').value = (mrpm / ratio).toFixed(2);
+      document.getElementById('mRngHz').value = Math.min(12000, Math.max(100, hz));
+    }
+    function mSyncFromMotorRpm() {
+      const { ppr, ratio } = mParams();
+      const mrpm = Math.max(0.05, Number(document.getElementById('mInpMotorRpm').value) || 1);
+      const hz = Math.round((mrpm * ppr) / 60);
+      document.getElementById('mInpHz').value = hz;
+      document.getElementById('mInpWheelRpm').value = (mrpm / ratio).toFixed(2);
+      document.getElementById('mRngHz').value = Math.min(12000, Math.max(100, hz));
+    }
+    function mSyncFromWheelRpm() {
+      const { ppr, ratio } = mParams();
+      const wrpm = Math.max(0.05, Number(document.getElementById('mInpWheelRpm').value) || 1);
+      const mrpm = wrpm * ratio;
+      const hz = Math.round((mrpm * ppr) / 60);
+      document.getElementById('mInpHz').value = hz;
+      document.getElementById('mInpMotorRpm').value = mrpm.toFixed(2);
+      document.getElementById('mRngHz').value = Math.min(12000, Math.max(100, hz));
+    }
+    function mPreset(hz) { document.getElementById('mInpHz').value = hz; mSyncFromHz(); }
+    async function mSaveConfig() {
+      try {
+        await api('/api/motor/config', 'POST', {
+          pulses_per_motor_rev: Number(document.getElementById('mCfgPpr').value),
+          gear_ratio: Number(document.getElementById('mCfgRatio').value),
+          wheel_radius_m: Number(document.getElementById('mCfgRadius').value),
+          psu_current_limit_a: Number(document.getElementById('mCfgPsuA').value),
+        });
+      } catch (e) { mShowErr(e.message); }
+    }
+    async function mRefreshPorts() {
+      try {
+        const res = await api('/api/motor/ports');
+        const sel = document.getElementById('mSelPort');
+        const prev = sel.value;
+        sel.innerHTML = '<option value="">自动匹配 CH343 (5D68165643)</option>';
+        for (const p of res.ports) {
+          const opt = document.createElement('option');
+          opt.value = p.device;
+          opt.textContent = `${p.device} · ${p.vid}:${p.pid} ${p.serial_number || ''} ${p.is_target_mcu ? '[推荐MCU]' : ''}`;
+          sel.appendChild(opt);
+        }
+        if (prev) sel.value = prev;
+      } catch (e) { mShowErr(e.message); }
+    }
+    async function mConnect() {
+      mShowErr('');
+      try {
+        const res = await api('/api/motor/connect', 'POST', {
+          backend: document.getElementById('mSelBackend').value,
+          port: document.getElementById('mSelPort').value,
+          power_off_confirmed: document.getElementById('mChkSafe').checked,
+        });
+        renderMotor(res.status);
+      } catch (e) { mShowErr(e.message); }
+    }
+    async function mDisconnect() {
+      mStopHb(); mShowErr('');
+      try { renderMotor((await api('/api/motor/disconnect', 'POST', {})).status); } catch (e) { mShowErr(e.message); }
+    }
+    async function mStop() {
+      mStopHb(); mHolding = false; mCont = false; mShowErr('');
+      renderMotor((await api('/api/motor/stop', 'POST', { reason: '一体化控制台触发急停' })).status);
+    }
+    async function mClear() {
+      mShowErr('');
+      try { renderMotor((await api('/api/motor/clear', 'POST', {})).status); } catch (e) { mShowErr(e.message); }
+    }
+    async function mRunJ57(cmd) {
+      mShowErr('');
+      try { renderMotor((await api('/api/motor/j57/jog', 'POST', { cmd, wait: false })).status); } catch (e) { mShowErr(e.message); }
+    }
+    function mStartHb() {
+      if (mHbTimer) return;
+      mHbTimer = setInterval(async () => { try { await api('/api/motor/s57/heartbeat', 'POST', {}); } catch (e) { mStopHb(); } }, 200);
+    }
+    function mStopHb() { if (mHbTimer) { clearInterval(mHbTimer); mHbTimer = null; } }
+    async function mSendS57(dir) {
+      mShowErr('');
+      const hz = Math.abs(Number(document.getElementById('mInpHz').value) || 0) * dir;
+      const accel = Number(document.getElementById('mInpAccel').value) || 4000;
+      const maxHz = Number(document.getElementById('mInpMaxHz').value) || 12000;
+      const res = await api('/api/motor/s57/speed', 'POST', { signed_hz: Math.round(hz), accel_hz_s: Math.round(accel), max_hz: Math.round(maxHz) });
+      renderMotor(res.status);
+    }
+    async function mStartHold(dir) {
+      if (mHolding) return;
+      mHolding = true; mCont = false;
+      try { await mSendS57(dir); mStartHb(); } catch (e) { mHolding = false; mShowErr(e.message); }
+    }
+    async function mStopHold() {
+      if (!mHolding) return;
+      mHolding = false; mStopHb();
+      try { await mSendS57(0); } catch (e) { mShowErr(e.message); }
+    }
+    async function mStartCont(dir) {
+      mHolding = false; mCont = true;
+      try { await mSendS57(dir); mStartHb(); } catch (e) { mCont = false; mShowErr(e.message); }
+    }
+    async function mSmoothStop() {
+      mHolding = false; mCont = false; mStopHb();
+      try { await mSendS57(0); } catch (e) { mShowErr(e.message); }
+    }
+    async function mClearLogs() {
+      try { renderMotor((await api('/api/motor/logs/clear', 'POST', {})).status); } catch (e) {}
+    }
+    function escapeHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    function renderMotor(st) {
+      const b = document.getElementById('gMotorBadge');
+      b.textContent = st.connected ? `台架(${st.backend.toUpperCase()}): ${st.state}` : '台架串口: 未连接';
+      b.className = 'badge ' + (!st.connected ? '' : (st.state === 'LATCHED' ? 'danger' : 'ok'));
+      document.getElementById('mCurHz').textContent = `${st.current_hz} Hz`;
+      document.getElementById('mMotorRpm').textContent = st.kinematics.motor_rpm.toFixed(2);
+      document.getElementById('mWheelRpm').textContent = st.kinematics.wheel_rpm.toFixed(2);
+      document.getElementById('mLinear').textContent = `${st.kinematics.linear_mps.toFixed(3)} m/s`;
+
+      const isJ57 = st.connected && (st.backend === 'j57' || st.backend === 'mock_j57') && st.state !== 'LATCHED';
+      document.getElementById('mA40').disabled = !isJ57 || st.j57_busy;
+      document.getElementById('mB40').disabled = !isJ57 || st.j57_busy;
+      document.getElementById('mA400').disabled = !isJ57 || st.j57_busy || !st.j57_400_unlocked;
+      document.getElementById('mB400').disabled = !isJ57 || st.j57_busy || !st.j57_400_unlocked;
+      document.getElementById('mJ57Info').textContent = st.j57_400_unlocked
+        ? '400 档状态：已解锁（a40 / b40 均已完成）'
+        : `400 档状态：未解锁（已完成: ${st.j57_short_done.join(', ') || '无'}）`;
+
+      const isS57 = st.connected && (st.backend === 's57' || st.backend === 'mock_s57') && st.state !== 'LATCHED';
+      ['mHoldFwd','mHoldRev','mRunFwd','mRunRev','mSmoothStop'].forEach(id => document.getElementById(id).disabled = !isS57);
+
+      const box = document.getElementById('mLogBox');
+      const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
+      box.innerHTML = st.logs.map(l => `<div><span style="color:#6e7681">[${l.ts}]</span> <span class="tag-${l.tag}">[${l.tag}]</span> ${escapeHtml(l.msg)}</div>`).join('');
+      if (atBottom) box.scrollTop = box.scrollHeight;
+    }
+
+    const keyMap = { w: [1,0], s: [-1,0], a: [0,1], d: [0,-1] };
+    window.addEventListener('keydown', (e) => {
+      if (currentTab !== 'teleop' || e.repeat) return;
+      if (['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)) return;
+      const k = e.key.toLowerCase();
+      if (k === ' ') { e.preventDefault(); globalStop(); return; }
+      if (keyMap[k]) tHold(keyMap[k][0], keyMap[k][1]);
+    });
+    window.addEventListener('keyup', (e) => {
+      if (currentTab === 'teleop' && keyMap[e.key.toLowerCase()]) tRelease();
+    });
+    window.addEventListener('blur', () => { if (tActiveDir) tRelease(); if (mHolding) mStopHold(); });
+    window.addEventListener('beforeunload', () => {
+      if (tActiveDir || mHolding || mCont) navigator.sendBeacon('/api/stop', JSON.stringify({ reason: '页面关闭自动急停' }));
+    });
+
+    async function pollAll() {
+      try { renderTeleop((await api('/api/status')).status); } catch (e) {}
+      try { renderMotor((await api('/api/motor/status')).status); } catch (e) {}
+    }
+    mSyncFromHz();
+    mRefreshPorts();
+    pollAll();
+    setInterval(pollAll, 450);
+  </script>
+</body>
+</html>

@@ -42,6 +42,7 @@ class McuBridgeNode(Node):
         baudrate = int(param("baudrate", 115200))
         heartbeat_hz = float(param("heartbeat_hz", 10.0))
         require_bench = bool(param("require_bench_mode", True))
+        expected_fw_prefix = str(param("expected_firmware_prefix", "0."))
         self.forward_cmd_vel = bool(param("forward_cmd_vel", False))
         status_timeout_s = float(param("status_timeout_s", 1.0))
 
@@ -74,6 +75,7 @@ class McuBridgeNode(Node):
         self.client = McuSerialClient(
             self.port,
             require_bench_mode=require_bench,
+            expected_firmware_prefix=expected_fw_prefix,
             heartbeat_period_s=1.0 / heartbeat_hz,
             status_timeout_s=status_timeout_s,
             on_status=self._publish_status,

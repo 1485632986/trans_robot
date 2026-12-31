@@ -40,7 +40,7 @@ class McuSerialClient:
         serial_port: Any,
         *,
         require_bench_mode: bool = True,
-        expected_firmware_prefix: str = "0.1.",
+        expected_firmware_prefix: str = "0.",
         heartbeat_period_s: float = 0.10,
         status_timeout_s: float = 1.0,
         ack_timeout_s: float = 0.5,
@@ -183,6 +183,12 @@ class McuSerialClient:
         if self.expected_firmware_prefix and not fw_ver.startswith(self.expected_firmware_prefix):
             self._log("warn", f"忽略非预期固件版本状态帧: firmware_version={fw_ver!r}")
             return
+        # 无论 bench 还是实车模式：feedback_valid != True 时严禁出现伪造的实测轮速字段
+        if payload.get("feedback_valid") is not True:
+            if "left_rpm" in payload or "right_rpm" in payload:
+                self._log("error", "检测到 feedback_valid!=true 时含实测轮速字段，拒绝采纳")
+                self.reset_session("forged_feedback_guard")
+                return
         if self.require_bench_mode:
             if (
                 payload.get("mode") != "bench"
@@ -192,10 +198,10 @@ class McuSerialClient:
                 self._log("error", f"MCU 状态不符合无电机 bench 安全约束: {payload}")
                 self.reset_session("bench_guard_violation")
                 return
-            # 严禁 bench 状态下出现伪造的实测轮速字段
-            if "left_rpm" in payload or "right_rpm" in payload:
-                self._log("error", "检测到 feedback_valid=false 时含实测轮速字段，拒绝采纳")
-                self.reset_session("forged_feedback_guard")
+        else:
+            if payload.get("mode") not in ("bench", "chassis_active"):
+                self._log("error", f"MCU 状态模式不受支持: mode={payload.get('mode')!r}")
+                self.reset_session("unsupported_mode_guard")
                 return
 
         self.identified = True

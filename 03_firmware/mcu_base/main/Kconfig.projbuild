@@ -1,0 +1,42 @@
+menu "Inspection Robot Chassis Control"
+
+config CHASSIS_ACTIVE_CONTROL
+    bool "Enable dual-wheel active stepper output (0.2.0-chassis)"
+    default n
+    help
+        Default OFF keeps 0.1.1-bench safe disabled behavior (never drives GPIO).
+        Enable ONLY after M4 dual-motor bench wiring and emergency-stop review.
+
+config CHASSIS_LEFT_PU_GPIO
+    int "Left motor PU GPIO"
+    default 4
+
+config CHASSIS_LEFT_DR_GPIO
+    int "Left motor DR GPIO"
+    default 5
+
+config CHASSIS_RIGHT_PU_GPIO
+    int "Right motor PU GPIO"
+    default 7
+
+config CHASSIS_RIGHT_DR_GPIO
+    int "Right motor DR GPIO"
+    default 15
+
+config CHASSIS_EN_GPIO
+    int "Driver EN GPIO (-1 to leave floating/unused)"
+    default -1
+
+config CHASSIS_ESTOP_FB_GPIO
+    int "Hardware E-stop feedback GPIO (-1 to disable)"
+    default -1
+
+config CHASSIS_ALM_LEFT_GPIO
+    int "Left driver isolated 3.3V ALM GPIO (-1 to disable)"
+    default -1
+
+config CHASSIS_ALM_RIGHT_GPIO
+    int "Right driver isolated 3.3V ALM GPIO (-1 to disable)"
+    default -1
+
+endmenu

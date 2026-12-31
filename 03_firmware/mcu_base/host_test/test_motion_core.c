@@ -101,11 +101,61 @@ static void test_estop_alarm_latch_and_safe_clear(void)
     assert(out.left_step_hz == 0u);
 }
 
+static void test_r02_candidate_kinematics_and_polarity(void)
+{
+    motion_config_t cfg;
+    motion_r02_candidate_config(&cfg);
+
+    /* R02: 7200 pulses/motor_rev * 3:1 belt = 21,600 pulses/wheel_rev => 1 RPM = 360 Hz */
+    assert(motion_rpm_to_step_hz(&cfg, 0.0) == 0u);
+    assert(motion_rpm_to_step_hz(&cfg, 1.0) == 360u);
+    assert(motion_rpm_to_step_hz(&cfg, 10.0) == 3600u);
+    assert(motion_rpm_to_step_hz(&cfg, 20.0) == 7200u);
+    /* 超出 max_step_hz (12000 Hz) 时必须严格钳位 */
+    assert(motion_rpm_to_step_hz(&cfg, 50.0) == 12000u);
+
+    /* 拒绝非法 gear_ratio 与超硬上限 max_step_hz */
+    motion_config_t bad = cfg;
+    motion_ctrl_t ctrl;
+    bad.gear_ratio = 0.0;
+    assert(!motion_init(&ctrl, &bad));
+    bad = cfg;
+    bad.max_step_hz = MOTION_HARD_MAX_STEP_HZ + 1u;
+    assert(!motion_init(&ctrl, &bad));
+
+    /* 验证左右镜像装车极性：直行时 left_dir=+1、right_dir=-1，且频率相等 */
+    assert(motion_init(&ctrl, &cfg));
+    motion_input_t in = {0};
+    in.enable_requested = true;
+    in.target_linear_mps = 0.06545; /* 轮端约 10 RPM (R=0.0625m) */
+
+    motion_output_t out;
+    for (int i = 0; i < 20; ++i) {
+        motion_step(&ctrl, &in, 0.05, &out);
+    }
+    assert(out.driver_enable);
+    assert(out.left_dir == 1);
+    assert(out.right_dir == -1);
+    assert(out.left_step_hz == out.right_step_hz);
+    assert(out.left_step_hz >= 3590u && out.left_step_hz <= 3610u);
+
+    /* 原地左转（linear=0, angular>0）：左轮退(-1)、右轮进(+1) -> 经右轮取反后两路脉冲同为 -1 */
+    in.target_linear_mps = 0.0;
+    in.target_angular_rps = 0.4;
+    for (int i = 0; i < 40; ++i) {
+        motion_step(&ctrl, &in, 0.05, &out);
+    }
+    assert(out.left_rpm < 0.0 && out.right_rpm > 0.0);
+    assert(out.left_dir == -1 && out.right_dir == -1);
+    assert(out.left_step_hz == out.right_step_hz && out.left_step_hz > 0u);
+}
+
 int main(void)
 {
     test_kinematics_and_step_hz();
     test_trapezoidal_ramp_and_zero_cross_reversal();
     test_estop_alarm_latch_and_safe_clear();
+    test_r02_candidate_kinematics_and_polarity();
     printf("test_motion_core: ALL PASSED\n");
     return 0;
 }

@@ -291,6 +291,64 @@ class TestMcuBridge(unittest.TestCase):
             os.close(m_fd)
             os.close(s_fd)
 
+    def test_chassis_active_mode_negotiation_and_forged_feedback_guard(self):
+        """M5 实车模式 require_bench_mode=False 允许 chassis_active，但仍严禁伪造轮速。"""
+        m_fd, s_fd = self._open_raw_pty()
+        try:
+            # 1) bench_only=True 时必须拒绝 chassis_active 防止误连实车固件
+            bench_client = McuSerialClient(_PtyPortAdapter(m_fd), require_bench_mode=True)
+            active_status = encode_frame(
+                0,
+                "status",
+                {
+                    "mode": "chassis_active",
+                    "firmware_version": "0.2.0-chassis",
+                    "state": "idle",
+                    "fault_code": "none",
+                    "enabled": True,
+                    "feedback_valid": False,
+                    "left_target_rpm": 0.0,
+                    "right_target_rpm": 0.0,
+                    "left_step_hz": 0,
+                    "right_step_hz": 0,
+                },
+            )
+            os.write(s_fd, active_status)
+            time.sleep(0.02)
+            bench_client.poll()
+            self.assertFalse(bench_client.identified)
+
+            # 2) require_bench_mode=False 时接受合法 chassis_active 状态
+            chassis_client = McuSerialClient(_PtyPortAdapter(m_fd), require_bench_mode=False)
+            os.write(s_fd, active_status)
+            time.sleep(0.02)
+            chassis_client.poll()
+            self.assertTrue(chassis_client.identified)
+            self.assertEqual(chassis_client.last_status["mode"], "chassis_active")
+
+            # 3) 即使 require_bench_mode=False，只要 feedback_valid=False 含 left_rpm 仍必须拒收
+            forged = encode_frame(
+                1,
+                "status",
+                {
+                    "mode": "chassis_active",
+                    "firmware_version": "0.2.0-chassis",
+                    "state": "active",
+                    "enabled": True,
+                    "feedback_valid": False,
+                    "left_rpm": 12.0,
+                    "right_rpm": 12.0,
+                },
+            )
+            chassis_client.session_active = True
+            os.write(s_fd, forged)
+            time.sleep(0.02)
+            chassis_client.poll()
+            self.assertFalse(chassis_client.session_active)
+        finally:
+            os.close(m_fd)
+            os.close(s_fd)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

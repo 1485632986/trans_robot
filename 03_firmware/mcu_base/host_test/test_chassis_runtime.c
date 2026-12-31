@@ -174,11 +174,55 @@ static void test_safety_interlocks_and_heartbeat_timeout(void)
     assert(rt.last_out.fault == MOTION_FAULT_HEARTBEAT_TIMEOUT && rt.last_out.fault_latched);
 }
 
+static void test_r02_dual_wheel_diff_and_reconnect_no_resume(void)
+{
+    motion_config_t cfg;
+    motion_r02_candidate_config(&cfg);
+    mock_hal_state_t hs = {0};
+    chassis_runtime_t rt;
+    assert(chassis_runtime_init(&rt, CHASSIS_MODE_ACTIVE_CONTROL, &cfg, make_mock_hal(&hs), 500000, 0));
+
+    /* 启动未握手前绝不输出脉冲 */
+    chassis_runtime_tick(&rt, 0.05, 50000);
+    assert(!hs.enabled && hs.left_hz == 0u && hs.right_hz == 0u);
+
+    /* 建立会话并下发差速转向指令（linear=0.06545 m/s, angular=0.2 rad/s） */
+    chassis_runtime_set_session(&rt, true, 50000);
+    chassis_runtime_set_cmd(&rt, 0.06545, 0.2);
+    for (int i = 1; i <= 20; ++i) {
+        int64_t now = 50000 + (int64_t)i * 50000;
+        if (i % 4 == 0) {
+            chassis_runtime_heartbeat(&rt, now);
+        }
+        chassis_runtime_tick(&rt, 0.05, now);
+    }
+    assert(hs.enabled);
+    /* 右轮转得更快且因镜像装车极性取反 */
+    assert(hs.right_hz > hs.left_hz && hs.left_hz > 0u);
+    assert(hs.left_dir == 1 && hs.right_dir == -1);
+    assert(!rt.last_feedback.valid);
+
+    /* 单侧左轮报警必须同时切停左右两轮 */
+    hs.alarm_left = true;
+    chassis_runtime_tick(&rt, 0.01, 1060000);
+    assert(!hs.enabled && hs.left_hz == 0u && hs.right_hz == 0u);
+    assert(rt.last_out.fault == MOTION_FAULT_ALARM_LEFT && rt.last_out.fault_latched);
+
+    /* 断线重连（先清报警、目标归零再重新握手）后绝不自动恢复旧速度 */
+    hs.alarm_left = false;
+    chassis_runtime_set_session(&rt, false, 1070000);
+    assert(chassis_runtime_clear_fault(&rt));
+    chassis_runtime_set_session(&rt, true, 1080000);
+    chassis_runtime_tick(&rt, 0.05, 1130000);
+    assert(hs.enabled && hs.left_hz == 0u && hs.right_hz == 0u);
+}
+
 int main(void)
 {
     test_bench_disabled_never_outputs();
     test_active_ramp_and_zero_cross_reversal();
     test_safety_interlocks_and_heartbeat_timeout();
+    test_r02_dual_wheel_diff_and_reconnect_no_resume();
     printf("test_chassis_runtime: ALL PASSED\n");
     return 0;
 }

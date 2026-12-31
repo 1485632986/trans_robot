@@ -9,10 +9,19 @@
 // Dimensions shared with odom_node's *nominal* values, pending measurements.
 static const double radius_m = 0.065, track_m = 0.35;
 
+static bool runtime_is_active(const bench_t *b)
+{
+    return b != NULL && b->runtime != NULL &&
+           b->runtime->mode == CHASSIS_MODE_ACTIVE_CONTROL;
+}
+
 static void clear_targets(bench_t *b)
 {
     b->left_target = b->right_target = 0;
     b->command_at = -1;
+    if (b->runtime != NULL) {
+        chassis_runtime_set_cmd(b->runtime, 0.0, 0.0);
+    }
 }
 
 static void close_session(bench_t *b, const char *state, const char *fault)
@@ -21,12 +30,24 @@ static void close_session(bench_t *b, const char *state, const char *fault)
     b->session = b->heartbeat = false;
     b->state = state;
     b->fault = fault;
+    if (b->runtime != NULL) {
+        chassis_runtime_set_session(b->runtime, false, b->last_runtime_us);
+    }
 }
 
 void bench_init(bench_t *b)
 {
     *b = (bench_t){0};
     close_session(b, "disabled", "none");
+}
+
+void bench_attach_runtime(bench_t *b, chassis_runtime_t *runtime, int64_t now)
+{
+    if (b == NULL) {
+        return;
+    }
+    b->runtime = runtime;
+    b->last_runtime_us = now;
 }
 
 void bench_link_error(bench_t *b)
@@ -51,6 +72,24 @@ void bench_tick(bench_t *b, int64_t now)
         clear_targets(b);
         b->state = "idle";
     }
+    if (b->runtime != NULL) {
+        double dt_s = (now > b->last_runtime_us) ? ((double)(now - b->last_runtime_us) / 1000000.0) : 0.0;
+        b->last_runtime_us = now;
+        chassis_runtime_tick(b->runtime, dt_s, now);
+        if (b->runtime->last_out.fault_latched && strcmp(b->state, "stopped") != 0) {
+            b->session = b->heartbeat = false;
+            b->state = "fault";
+            if (b->runtime->last_out.fault == MOTION_FAULT_ESTOP) {
+                b->fault = "estop";
+            } else if (b->runtime->last_out.fault == MOTION_FAULT_ALARM_LEFT) {
+                b->fault = "alarm_left";
+            } else if (b->runtime->last_out.fault == MOTION_FAULT_ALARM_RIGHT) {
+                b->fault = "alarm_right";
+            } else {
+                b->fault = "watchdog_timeout";
+            }
+        }
+    }
 }
 
 static void send_frame(bench_t *b, const char *line, int len)
@@ -63,17 +102,34 @@ static void send_frame(bench_t *b, const char *line, int len)
 void bench_status(bench_t *b, int64_t now)
 {
     char line[FRAME_LIMIT+1];
-    int n = snprintf(line, sizeof(line),
-        "{\"version\":\"0.1\",\"seq\":%" PRIu32 ",\"type\":\"status\",\"payload\":{"
-        "\"firmware_version\":\"%s\",\"mode\":\"bench\",\"enabled\":false,"
-        "\"state\":\"%s\",\"fault_code\":\"%s\",\"uptime_ms\":%" PRId64 ","
-        "\"feedback_valid\":false,\"left_target_rpm\":%.4f,\"right_target_rpm\":%.4f,"
-        "\"invalid\":%" PRIu32 ",\"oversize\":%" PRIu32 ",\"duplicate\":%" PRIu32 ","
-        "\"stale\":%" PRIu32 ",\"previews\":%" PRIu32 ",\"tx_dropped\":%" PRIu32 ","
-        "\"command_expired_us\":%" PRId64 ",\"timeout_us\":%" PRId64 "}}\n",
-        b->tx_seq++, esp_app_get_description()->version, b->state, b->fault, now/1000,
-        b->left_target, b->right_target, b->invalid, b->oversize, b->duplicates,
-        b->stale, b->previews, b->tx_dropped, b->expired_after, b->timed_out_after);
+    int n = 0;
+    if (runtime_is_active(b)) {
+        const motion_output_t *mo = &b->runtime->last_out;
+        n = snprintf(line, sizeof(line),
+            "{\"version\":\"0.1\",\"seq\":%" PRIu32 ",\"type\":\"status\",\"payload\":{"
+            "\"firmware_version\":\"%s\",\"mode\":\"chassis_active\",\"enabled\":%s,"
+            "\"state\":\"%s\",\"fault_code\":\"%s\",\"uptime_ms\":%" PRId64 ","
+            "\"feedback_valid\":false,\"left_target_rpm\":%.4f,\"right_target_rpm\":%.4f,"
+            "\"left_step_hz\":%" PRIu32 ",\"right_step_hz\":%" PRIu32 ","
+            "\"invalid\":%" PRIu32 ",\"oversize\":%" PRIu32 ",\"duplicate\":%" PRIu32 ","
+            "\"stale\":%" PRIu32 ",\"previews\":%" PRIu32 ",\"tx_dropped\":%" PRIu32 "}}\n",
+            b->tx_seq++, esp_app_get_description()->version,
+            mo->driver_enable ? "true" : "false", b->state, b->fault, now/1000,
+            b->left_target, b->right_target, mo->left_step_hz, mo->right_step_hz,
+            b->invalid, b->oversize, b->duplicates, b->stale, b->previews, b->tx_dropped);
+    } else {
+        n = snprintf(line, sizeof(line),
+            "{\"version\":\"0.1\",\"seq\":%" PRIu32 ",\"type\":\"status\",\"payload\":{"
+            "\"firmware_version\":\"%s\",\"mode\":\"bench\",\"enabled\":false,"
+            "\"state\":\"%s\",\"fault_code\":\"%s\",\"uptime_ms\":%" PRId64 ","
+            "\"feedback_valid\":false,\"left_target_rpm\":%.4f,\"right_target_rpm\":%.4f,"
+            "\"invalid\":%" PRIu32 ",\"oversize\":%" PRIu32 ",\"duplicate\":%" PRIu32 ","
+            "\"stale\":%" PRIu32 ",\"previews\":%" PRIu32 ",\"tx_dropped\":%" PRIu32 ","
+            "\"command_expired_us\":%" PRId64 ",\"timeout_us\":%" PRId64 "}}\n",
+            b->tx_seq++, esp_app_get_description()->version, b->state, b->fault, now/1000,
+            b->left_target, b->right_target, b->invalid, b->oversize, b->duplicates,
+            b->stale, b->previews, b->tx_dropped, b->expired_after, b->timed_out_after);
+    }
     send_frame(b, line, n);
 }
 
@@ -197,6 +253,9 @@ static void dispatch(bench_t *b, const cJSON *root, int64_t now)
     const cJSON *type = field(root, "type"), *data = field(root, "payload");
     // Stop is idempotent and always wins, including before hello or with old seq.
     if (text_is(type, "stop")) {
+        if (b->runtime != NULL) {
+            chassis_runtime_set_software_estop(b->runtime, true);
+        }
         close_session(b, "stopped", "software_stop");
         ack(b, seq, true, "stopped");
         return;
@@ -208,6 +267,12 @@ static void dispatch(bench_t *b, const cJSON *root, int64_t now)
         b->heartbeat_at = now;
         b->expired_after = 0;
         b->timed_out_after = 0;
+        if (b->runtime != NULL) {
+            chassis_runtime_set_software_estop(b->runtime, false);
+            chassis_runtime_set_cmd(b->runtime, 0.0, 0.0);
+            chassis_runtime_clear_fault(b->runtime);
+            chassis_runtime_set_session(b->runtime, true, now);
+        }
         ack(b, seq, true, "hello_ok");
         return;
     }
@@ -230,6 +295,9 @@ static void dispatch(bench_t *b, const cJSON *root, int64_t now)
     if (text_is(type, "heartbeat")) {
         b->heartbeat = true;
         b->heartbeat_at = now;
+        if (b->runtime != NULL) {
+            chassis_runtime_heartbeat(b->runtime, now);
+        }
         if (b->command_at < 0) b->state = "idle";
         ack(b, seq, true, "heartbeat_ok");
         return;
@@ -245,13 +313,22 @@ static void dispatch(bench_t *b, const cJSON *root, int64_t now)
         ack(b, seq, false, "velocity_out_of_bounds");
         return;
     }
-    const double rpm_per_mps = 60.0 / (2.0 * M_PI * radius_m);
-    b->left_target = (v - w * track_m / 2) * rpm_per_mps;
-    b->right_target = (v + w * track_m / 2) * rpm_per_mps;
-    b->command_at = now;
-    b->previews++;
-    b->state = "preview";
-    ack(b, seq, true, "preview_only");
+    if (runtime_is_active(b)) {
+        motion_twist_to_rpm(&b->runtime->ctrl.cfg, v, w, &b->left_target, &b->right_target);
+        chassis_runtime_set_cmd(b->runtime, v, w);
+        b->command_at = now;
+        b->previews++;
+        b->state = "active";
+        ack(b, seq, true, "active_cmd");
+    } else {
+        const double rpm_per_mps = 60.0 / (2.0 * M_PI * radius_m);
+        b->left_target = (v - w * track_m / 2) * rpm_per_mps;
+        b->right_target = (v + w * track_m / 2) * rpm_per_mps;
+        b->command_at = now;
+        b->previews++;
+        b->state = "preview";
+        ack(b, seq, true, "preview_only");
+    }
 }
 
 void bench_feed(bench_t *b, uint8_t byte, int64_t now)

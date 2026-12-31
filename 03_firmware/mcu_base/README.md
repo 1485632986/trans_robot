@@ -52,3 +52,15 @@ esptool --chip esp32s3 --port COM5 --baud 460800 verify-flash 0x0 bootloader.bin
 ```
 
 验证后从包根目录运行状态检查。原程序回退使用独立备份中的 RESTORE.md，原始数据不随交付包分发。后续 RK3588 直连时先识别 CH343 的稳定设备路径，确认串口无占用，再使用同一测试脚本。暂不发布真实轮速或里程计。
+
+## M5 双轮实车模式（`chassis_active` 编译开关）
+
+默认构建保持 `CONFIG_CHASSIS_ACTIVE_CONTROL=n`（即 `0.1.1-bench` 安全禁能模式，绝不驱动 GPIO）。当完成 M4 第二台电机核对与双路光耦接线后，可在 ESP-IDF 5.5.x 中启用双轮硬件脉冲驱动（左轮 `GPIO4/5`、右轮 `GPIO7/15`，R02 7200×3=21,600 脉冲/轮圈，双路独立 1 MHz GPTimer）：
+
+```sh
+cd 03_firmware/mcu_base
+idf.py -DIDF_TARGET=esp32s3 menuconfig   # 开启 Inspection Robot Chassis Control -> CONFIG_CHASSIS_ACTIVE_CONTROL
+idf.py -DIDF_TARGET=esp32s3 build
+```
+
+实车模式状态帧上报 `mode="chassis_active"`，在 M6 接入实测轮速（如 3.3V 光电/霍尔传感器）前强制保持 `feedback_valid=false`，严禁伪造里程计。ROS 2 侧需显式传入 `require_bench_mode:=false forward_cmd_vel:=true` 才允许对接实车模式。

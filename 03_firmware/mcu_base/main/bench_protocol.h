@@ -1,10 +1,12 @@
 #pragma once
 
+#include "chassis_runtime.h"
+
 #include <stdbool.h>
 #include <stdint.h>
 #include <stddef.h>
 
-// Bench build only. There is no actuator backend or command to enable one.
+// Default build is bench-disabled. Active chassis mode requires CONFIG_CHASSIS_ACTIVE_CONTROL=y.
 enum { FRAME_LIMIT = 512, FRAME_US = 150000, HEARTBEAT_US = 500000, COMMAND_US = 300000 };
 
 typedef struct {
@@ -30,9 +32,12 @@ typedef struct {
     double right_target;
     const char *state;
     const char *fault;
+    chassis_runtime_t *runtime;
+    int64_t last_runtime_us;
 } bench_t;
 
 void bench_init(bench_t *bench);
+void bench_attach_runtime(bench_t *bench, chassis_runtime_t *runtime, int64_t now);
 void bench_tick(bench_t *bench, int64_t now);
 void bench_feed(bench_t *bench, uint8_t byte, int64_t now);
 void bench_link_error(bench_t *bench);

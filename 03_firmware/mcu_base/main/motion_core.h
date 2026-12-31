@@ -15,6 +15,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define MOTION_HARD_MAX_STEP_HZ 20000u
+
 typedef enum {
     MOTION_FAULT_NONE = 0,
     MOTION_FAULT_ESTOP = 1,
@@ -24,14 +26,18 @@ typedef enum {
 } motion_fault_t;
 
 typedef struct {
-    double wheel_radius_m;      /* 车轮半径（m），如 0.065 */
-    double wheel_separation_m;  /* 左右轮距（m），如 0.350 */
-    uint32_t steps_per_rev;     /* 单圈满步数（1.8°步进电机为 200） */
-    uint32_t microsteps;        /* 驱动器细分（如 8 或 16） */
-    double max_rpm;             /* 单轮允许最大转速（RPM） */
+    double wheel_radius_m;      /* 车轮半径（m），如 bench 0.065 / R02 0.0625 */
+    double wheel_separation_m;  /* 左右轮距（m），如 bench 0.350 / R02 0.409 */
+    uint32_t steps_per_rev;     /* 电机单圈步数（1.8°满步 200，或一体化驱动器拨码如 7200） */
+    uint32_t microsteps;        /* 细分倍率（若 steps_per_rev 已含拨码细分则设 1） */
+    double gear_ratio;          /* 电机到车轮减速比（如 bench 1.0，R02 60T/20T = 3.0） */
+    double max_rpm;             /* 单轮允许最大轮端转速（RPM） */
+    uint32_t max_step_hz;       /* 单路脉冲频率上限（Hz，0 表示仅受 MOTION_HARD_MAX_STEP_HZ 约束） */
     double max_accel_rpm_s;     /* 允许最大加速斜率（RPM/s） */
     double max_decel_rpm_s;     /* 允许最大减速斜率（RPM/s） */
     double deadband_rpm;        /* 零速死区（低于此值视为 0 RPM） */
+    bool left_dir_invert;       /* 左轮方向极性取反（适配左右镜像装车） */
+    bool right_dir_invert;      /* 右轮方向极性取反（适配左右镜像装车） */
 } motion_config_t;
 
 typedef struct {
@@ -65,6 +71,7 @@ typedef struct {
 } motion_ctrl_t;
 
 void motion_default_config(motion_config_t *cfg);
+void motion_r02_candidate_config(motion_config_t *cfg);
 bool motion_init(motion_ctrl_t *ctrl, const motion_config_t *cfg);
 void motion_twist_to_rpm(const motion_config_t *cfg,
                          double linear_mps,
